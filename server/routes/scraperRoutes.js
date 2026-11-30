@@ -17,7 +17,8 @@ import {
   assertSafeExternalUrl,
   safeFetchExternal,
   saveLearnedSource,
-  reconcileVacanciesAndArchive
+  reconcileVacanciesAndArchive,
+  auditAggregatorCoverage
 } from '../context.js';
 import {
   ApexPortalScraper,
@@ -248,6 +249,77 @@ export async function handleScraperRoutes(req, res, reqPath) {
           advertisementNumber: advtNo,
           dates
         }
+      });
+    } catch (err) {
+      sendJson(res, 500, { success: false, error: err.message });
+    }
+    return true;
+  }
+
+  // 5. Portal Poll Health & Zero-Run Alerts Endpoint
+  if (reqPath === '/api/scrapers/health' && req.method === 'GET') {
+    try {
+      const pollFile = path.join(ROOT_DIR, 'data', 'portal-poll-state.json');
+      const pollState = fs.existsSync(pollFile) ? JSON.parse(fs.readFileSync(pollFile, 'utf8') || '{}') : {};
+      const portals = MONITORED_APEX_SCRAPERS.map(s => {
+        const st = pollState[s.id] || {};
+        const zeroRuns = st.consecutiveZeroRuns || 0;
+        return {
+          id: s.id,
+          name: s.shortName,
+          domain: s.domain,
+          tier: s.tier || 'MEDIUM',
+          lastCheckedAt: st.lastCheckedAt || null,
+          lastSuccessAt: st.lastSuccessAt || null,
+          lastCount: st.lastCount || 0,
+          consecutiveZeroRuns: zeroRuns,
+          zeroRunAlert: zeroRuns >= 3
+        };
+      });
+      const alerts = portals.filter(p => p.zeroRunAlert);
+      sendJson(res, 200, {
+        success: true,
+        totalPortals: portals.length,
+        alertCount: alerts.length,
+        alerts,
+        portals
+      });
+    } catch (err) {
+      sendJson(res, 500, { success: false, error: err.message });
+    }
+    return true;
+  }
+
+  // 6. Aggregator Coverage Gap Audit Endpoint
+  if (reqPath === '/api/scrapers/coverage-audit' && (req.method === 'GET' || req.method === 'POST')) {
+    try {
+      const body = req.method === 'POST' ? await readRequestBody(req) : {};
+      let candidateLeads = Array.isArray(body.candidates) ? body.candidates : [];
+
+      if (candidateLeads.length === 0) {
+        try {
+          const feedRes = await fetch('https://www.ncs.gov.in/rss/all-jobs.xml', {
+            headers: { 'User-Agent': 'Mozilla/5.0' },
+            signal: AbortSignal.timeout(5000)
+          });
+          if (feedRes.ok) {
+            const xml = await feedRes.text();
+            for (const m of xml.matchAll(/<item>([\s\S]*?)<\/item>/gi)) {
+              const title = ((m[1].match(/<title[^>]*><!\[CDATA\[(.*?)\]\]><\/title>/i) || m[1].match(/<title[^>]*>(.*?)<\/title>/i) || [])[1] || '').trim();
+              const link = ((m[1].match(/<link>([^<]+)<\/link>/i) || [])[1] || '').trim();
+              if (title) candidateLeads.push({ title, domain: 'ncs.gov.in', sourceUrl: link });
+              if (candidateLeads.length >= 25) break;
+            }
+          }
+        } catch (_) {}
+      }
+
+      const activeLive = loadStoredLiveVacancies();
+      const audit = auditAggregatorCoverage(candidateLeads, activeLive);
+      sendJson(res, 200, {
+        success: true,
+        ...audit,
+        auditedAt: new Date().toISOString()
       });
     } catch (err) {
       sendJson(res, 500, { success: false, error: err.message });

@@ -1,5 +1,8 @@
+import fs from 'fs';
+import path from 'path';
 import crypto from 'crypto';
 import {
+  ROOT_DIR,
   sendJson,
   readRequestBody,
   checkRateLimit,
@@ -178,17 +181,40 @@ export async function handlePdfRoutes(req, res, reqPath) {
     return true;
   }
 
-  // Phase 5: Feedback endpoint
+  // Phase 5: Feedback endpoint — updates persistent keyword relevance weights
   if (reqPath === '/api/feedback' && req.method === 'POST') {
     try {
       const body = await readRequestBody(req);
-      const { vacancyId, profileId, action } = body;
+      const { vacancyId, profileId = 'default', action, keywords = [] } = body;
+      const weightsFile = path.join(ROOT_DIR, 'data', 'feedback-weights.json');
+      let store = {};
+      try {
+        if (fs.existsSync(weightsFile)) {
+          store = JSON.parse(fs.readFileSync(weightsFile, 'utf8') || '{}');
+        }
+      } catch (_) {}
+
+      const profileWeights = store[profileId] || {};
+      const delta = action === 'up' || action === 'RELEVANT' ? 3 : -4;
+      for (const kw of (Array.isArray(keywords) ? keywords : [])) {
+        const norm = String(kw || '').toLowerCase().trim();
+        if (norm.length >= 3) {
+          const prev = profileWeights[norm] || 0;
+          profileWeights[norm] = Math.max(-12, Math.min(12, prev + delta));
+        }
+      }
+      store[profileId] = profileWeights;
+      const dir = path.dirname(weightsFile);
+      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(weightsFile, JSON.stringify(store, null, 2), 'utf8');
+
       sendJson(res, 200, {
         success: true,
         action,
         vacancyId,
         profileId,
-        message: `Feedback recorded: Marked ${action} for vacancy ${vacancyId}`
+        weights: profileWeights,
+        message: `Feedback recorded (${action}); keyword weights updated.`
       });
     } catch (err) {
       sendJson(res, 500, { success: false, error: err.message });

@@ -146,9 +146,12 @@ export function renderVacancies(app) {
       return false;
     };
 
-    // Dynamically re-evaluate match and eligibility against active profile
+    // Dynamically re-evaluate match and eligibility against active profile + feedback weights
+    const feedbackWeights = typeof storageService.getFeedbackWeights === 'function'
+      ? storageService.getFeedbackWeights(activeProfile.id)
+      : {};
     list.forEach(v => {
-      v.matchAnalysis = MatchingEngine.evaluateMatch(activeProfile, v);
+      v.matchAnalysis = MatchingEngine.evaluateMatch(activeProfile, v, now, { feedbackWeights });
       v.isTargetFocusMatch = isTargetMatch(v);
       v.isProfileMatch = isProfileMatch(v);
     });
@@ -513,6 +516,37 @@ export function renderVacancies(app) {
         }
       });
     });
+
+    // Relevance Feedback Loop (Boost / Penalize future ranking weights)
+    container.querySelectorAll('.btn-feedback-up, .btn-feedback-down').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const vacId = btn.getAttribute('data-id');
+        const vac = list.find(v => v.id === vacId);
+        if (!vac) return;
+        const action = btn.classList.contains('btn-feedback-up') ? 'up' : 'down';
+        const fbRes = typeof storageService.recordFeedbackWeight === 'function'
+          ? storageService.recordFeedbackWeight(activeProfile.id, vac, action)
+          : { adjustedTerms: [] };
+        fetch('/api/feedback', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            vacancyId: vac.id,
+            profileId: activeProfile.id,
+            action,
+            keywords: fbRes.adjustedTerms || []
+          })
+        }).catch(() => {});
+        showConfirmationBanner(
+          action === 'up' ? 'Relevance Boosted' : 'Priority Adjusted',
+          action === 'up' ? 'Similar technical roles will rank higher in your feed.' : 'Future roles matching these keywords will rank lower.',
+          'info',
+          2600
+        );
+        app.refreshAll();
+      });
+    });
   } catch (err) {
     console.error('[VacancyRadar Feed Error Boundary]:', err);
     container.innerHTML = `
@@ -697,6 +731,9 @@ export function renderVacancyCard(app, vac, now) {
     const matchTone = matchScore >= 70 ? 'high' : (matchScore >= 45 ? 'mid' : 'low');
     const matchLabel = app.formatEligibilityLabel(vac.matchAnalysis?.eligibilityStatus);
     const topReason = vac.matchAnalysis?.reasons?.[0] || 'Evaluated against active qualification profile.';
+    const manualCheckHint = vac.matchAnalysis?.manualChecksNeeded?.[0]
+      ? `<p class="match-reason" style="color: var(--tone-warning); font-weight: 500; margin-top: 0.2rem;">${app.escapeHtml(vac.matchAnalysis.manualChecksNeeded[0])}</p>`
+      : '';
 
     const targetFocusBadge = vac.isTargetFocusMatch ? `<span class="meta-pill pill-focus"><i data-lucide="crosshair" class="icon-xs"></i> Target Focus</span>` : '';
     const corrigendumBadge = vac.isCorrigendum ? `<span class="meta-pill pill-warn">Corrigendum</span>` : '';
@@ -759,6 +796,7 @@ export function renderVacancyCard(app, vac, now) {
               <div class="match-bar-fill tone-${matchTone}" style="width: ${matchScore}%;"></div>
             </div>
             <p class="match-reason">${app.escapeHtml(topReason)}</p>
+            ${manualCheckHint}
           </div>
         </div>
 
@@ -807,6 +845,12 @@ export function renderVacancyCard(app, vac, now) {
                   <i data-lucide="calendar-plus" class="icon-xs"></i>
                 </button>
               ` : ''}
+              <button class="btn-icon btn-feedback-up" data-id="${vac.id}" title="Mark relevant (boost similar postings)" aria-label="Mark relevant">
+                <i data-lucide="thumbs-up" class="icon-xs"></i>
+              </button>
+              <button class="btn-icon btn-feedback-down" data-id="${vac.id}" title="Not relevant (lower priority)" aria-label="Mark not relevant">
+                <i data-lucide="thumbs-down" class="icon-xs"></i>
+              </button>
               <button class="btn-icon btn-icon-danger btn-delete-vacancy" data-id="${vac.id}" title="Move to trash" aria-label="Move to trash">
                 <i data-lucide="trash-2" class="icon-xs"></i>
               </button>

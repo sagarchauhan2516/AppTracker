@@ -22,7 +22,8 @@ const STORAGE_KEYS = {
   FAILOVER_LOGS: 'vacancy_radar_failover_logs_v1',
   SEARCH_CACHE: 'vacancy_radar_search_cache_v1',
   TRASH_VACANCIES: 'vacancy_radar_trash_vacancies_v1',
-  MONITORED_SOURCES: 'vacancy_radar_monitored_sources_v1'
+  MONITORED_SOURCES: 'vacancy_radar_monitored_sources_v1',
+  FEEDBACK_WEIGHTS: 'vacancy_radar_feedback_weights_v1'
 };
 
 class MemoryStore {
@@ -628,6 +629,40 @@ export class StorageService {
     try {
       this.storage.setItem(STORAGE_KEYS.MONITORED_SOURCES, JSON.stringify(sources));
     } catch (_) {}
+  }
+
+  getFeedbackWeights(profileId = 'default') {
+    try {
+      const raw = this.storage.getItem(STORAGE_KEYS.FEEDBACK_WEIGHTS);
+      const map = raw ? JSON.parse(raw) : {};
+      return map[profileId] || {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  recordFeedbackWeight(profileId = 'default', vacancy = {}, action = 'up') {
+    try {
+      const raw = this.storage.getItem(STORAGE_KEYS.FEEDBACK_WEIGHTS);
+      const map = raw ? JSON.parse(raw) : {};
+      const pw = map[profileId] || {};
+      const delta = (action === 'up' || action === 'RELEVANT') ? 3 : -4;
+      const tokens = `${vacancy.title || ''} ${vacancy.organisation || ''}`
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .split(/\s+/)
+        .filter(w => w.length >= 4 && !/^(with|from|that|this|posts|post|recruitment|indian|govt|last|date|contractual)$/i.test(w));
+
+      const uniqueTerms = Array.from(new Set(tokens)).slice(0, 6);
+      for (const term of uniqueTerms) {
+        pw[term] = Math.max(-12, Math.min(12, (pw[term] || 0) + delta));
+      }
+      map[profileId] = pw;
+      this.storage.setItem(STORAGE_KEYS.FEEDBACK_WEIGHTS, JSON.stringify(map));
+      return { weights: pw, adjustedTerms: uniqueTerms };
+    } catch (_) {
+      return { weights: {}, adjustedTerms: [] };
+    }
   }
 
   resetAllToFactoryDefaults() {

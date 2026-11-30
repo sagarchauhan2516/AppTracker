@@ -965,6 +965,69 @@ export function markVacanciesNotified(vacancies = []) {
   }
 }
 
+/**
+ * Routes notifications into three tiers:
+ * - INSTANT: Verified or extended deadline with match score >= 80
+ * - DAILY_DIGEST: Verified or cross-checked items below instant threshold
+ * - WEEKLY_UNVERIFIED: Aggregator / unverified leads (held until Sunday IST weekly sweep)
+ */
+export function classifyAlertTier(vacancy, matchScore = 75) {
+  const status = vacancy?.verification?.status || 'UNVERIFIED_LEAD';
+  const score = typeof matchScore === 'number' ? matchScore : (vacancy?.matchAnalysis?.overallScore ?? 75);
+  if (vacancy?.deadlineExtended || vacancy?.isExtension) return 'INSTANT';
+  if (status === 'OFFICIALLY_VERIFIED' && score >= 80) return 'INSTANT';
+  if (status === 'UNVERIFIED_LEAD' || status === 'VERIFICATION_FAILED') return 'WEEKLY_UNVERIFIED';
+  return 'DAILY_DIGEST';
+}
+
+/**
+ * Compares aggregator-nominated titles against current verified live_vacancies.json
+ * to surface potential missing employers/notices as coverage gaps.
+ */
+export function auditAggregatorCoverage(aggregatorLeads = [], liveVacancies = []) {
+  const normTokens = (s) => new Set(
+    String(s || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .split(/\s+/)
+      .filter(w => w.length >= 3 && !/^(recruitment|vacancy|vacancies|notification|online|form|apply|posts|2025|2026|2027)$/i.test(w))
+  );
+  const liveTokenSets = (liveVacancies || []).map(v => ({
+    id: v.id,
+    advt: normalizeAdvtNumber(v.advertisementNumber),
+    tokens: normTokens(`${v.organisation || ''} ${v.title || ''}`)
+  }));
+
+  let coveredCount = 0;
+  const unmatchedCandidates = [];
+  for (const lead of (aggregatorLeads || [])) {
+    const leadAdvt = normalizeAdvtNumber(lead.advertisementNumber || '');
+    const leadTokens = normTokens(`${lead.organisation || ''} ${lead.title || ''}`);
+    const matched = liveTokenSets.some(live => {
+      if (leadAdvt && live.advt && leadAdvt === live.advt) return true;
+      let overlap = 0;
+      for (const t of leadTokens) if (live.tokens.has(t)) overlap++;
+      const minLen = Math.min(leadTokens.size, live.tokens.size);
+      return minLen > 0 && overlap >= Math.max(2, Math.ceil(minLen * 0.5));
+    });
+    if (matched) coveredCount++;
+    else unmatchedCandidates.push({
+      title: lead.title,
+      domain: lead.domain || '',
+      sourceUrl: lead.sourceUrl || '',
+      reason: 'Present in external feed but missing from monitored direct portal extractors'
+    });
+  }
+
+  return {
+    totalChecked: aggregatorLeads.length,
+    coveredCount,
+    gapCount: unmatchedCandidates.length,
+    coverageRatio: aggregatorLeads.length > 0 ? parseFloat((coveredCount / aggregatorLeads.length).toFixed(2)) : 1.0,
+    unmatchedCandidates: unmatchedCandidates.slice(0, 25)
+  };
+}
+
 export async function runScheduledApexScrape() {
   try {
     const creds = loadStoredCredentials();
@@ -990,9 +1053,14 @@ export async function runScheduledApexScrape() {
       console.log(`[SCHEDULED APEX SCRAPER] Reconciled ${activeVacancies.length} active vacancies (archived ${archivedCount} expired, merged ${mergedCorrigendaCount} corrigenda).`);
       saveStoredLiveVacancies(activeVacancies);
 
-      // Deduplicated notifications via Notified Ledger
+      // Deduplicated & tiered notifications via Notified Ledger
       const { pendingNew, pendingExtended } = filterUnnotifiedVacancies(activeVacancies, extendedVacancies);
-      const notifyBatch = [...pendingExtended, ...pendingNew];
+      const rawPending = [...pendingExtended, ...pendingNew];
+      const isSundayIst = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Kolkata', weekday: 'short' }).format(new Date()) === 'Sun';
+      const notifyBatch = rawPending.filter(v => {
+        const tier = classifyAlertTier(v, v.matchAnalysis?.overallScore ?? 82);
+        return tier !== 'WEEKLY_UNVERIFIED' || isSundayIst;
+      });
 
       // 1. Dispatch Telegram Alert ONLY for newly discovered notices or extended deadlines
       if (botToken && chatId && notifyBatch.length > 0) {

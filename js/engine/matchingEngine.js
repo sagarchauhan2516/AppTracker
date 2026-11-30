@@ -11,15 +11,36 @@
 import { EligibilityStatus } from '../models/types.js';
 import { GovernmentEligibilityEngine } from './governmentEligibilityEngine.js';
 
+export const SYNONYM_FAMILIES = [
+  ['cyber forensics', 'digital forensics', 'computer forensics', 'dfir', 'incident response', 'malware analysis', 'network forensics', 'forensic examiner'],
+  ['cyber security', 'information security', 'infosec', 'vapt', 'soc analyst', 'penetration testing', 'network security', 'application security'],
+  ['software engineer', 'software developer', 'full stack', 'backend developer', 'systems engineer', 'application developer', 'project engineer'],
+  ['cloud engineer', 'devops', 'sre', 'kubernetes', 'aws', 'azure', 'gcp', 'docker'],
+  ['data science', 'machine learning', 'artificial intelligence', 'deep learning', 'nlp', 'llm', 'data analyst']
+];
+
+export function expandWithSynonymFamily(term) {
+  const lower = String(term || '').toLowerCase().trim();
+  if (!lower) return [];
+  const results = new Set([lower]);
+  for (const family of SYNONYM_FAMILIES) {
+    if (family.some(member => lower.includes(member) || member.includes(lower))) {
+      family.forEach(member => results.add(member));
+    }
+  }
+  return Array.from(results);
+}
+
 export class MatchingEngine {
   /**
    * Evaluates candidate profile alignment against a vacancy.
    * @param {Object} profile - User search profile
    * @param {Object} vacancy - Discovered vacancy object
    * @param {Date} referenceDate - Evaluation reference date (defaults to now)
-   * @returns {Object} Transparent score, eligibility label, reasons, warnings, and missing fields
+   * @param {Object} options - Optional { feedbackWeights }
+   * @returns {Object} Transparent score, eligibility label, reasons, warnings, manualChecksNeeded
    */
-  static evaluateMatch(profile, vacancy, referenceDate = new Date()) {
+  static evaluateMatch(profile, vacancy, referenceDate = new Date(), options = {}) {
     let score = 0;
     const reasons = [];
     const warnings = [];
@@ -82,18 +103,44 @@ export class MatchingEngine {
       }
     }
 
-    // 3. Technical Skills & Forensics Keywords (Max 20 pts)
-    const combinedContent = `${vacancy.title} ${vacancy.extractedSnippet || ''} ${vacQuals.requiredDegree || ''}`.toLowerCase();
-    const matchedKeywords = (profile.keywords || []).filter(kw => combinedContent.includes(kw.toLowerCase()));
+    // 3. Technical Skills, Forensics & Synonym Family Keywords (Max 20 pts)
+    const combinedContent = `${vacancy.title} ${vacancy.extractedSnippet || ''} ${vacQuals.requiredDegree || ''} ${vacQuals.desirableQualifications || ''}`.toLowerCase();
+    const matchedKeywords = (profile.keywords || []).filter(kw => {
+      const expanded = expandWithSynonymFamily(kw);
+      return expanded.some(syn => combinedContent.includes(syn));
+    });
 
     if (matchedKeywords.length >= 2) {
       score += 20;
-      reasons.push(`Forensic skills matched: ${matchedKeywords.slice(0, 3).join(', ')}.`);
+      reasons.push(`Technical & domain skills matched: ${matchedKeywords.slice(0, 3).join(', ')}.`);
     } else if (matchedKeywords.length === 1) {
       score += 12;
-      reasons.push(`Forensic skill matched: ${matchedKeywords[0]}.`);
+      reasons.push(`Technical skill matched: ${matchedKeywords[0]}.`);
     } else {
       score += 5;
+    }
+
+    // Desirable qualifications give a soft preference bonus without failing Stage 1
+    if (vacQuals.desirableQualifications) {
+      const desirText = String(vacQuals.desirableQualifications).toLowerCase();
+      if ((profile.keywords || []).some(kw => desirText.includes(kw.toLowerCase()))) {
+        score += 3;
+        reasons.push('Matches desirable preference criteria.');
+      }
+    }
+
+    // Feedback-driven keyword weights adjustment
+    const fbWeights = options.feedbackWeights || profile.feedbackWeights || {};
+    let weightDelta = 0;
+    for (const [term, w] of Object.entries(fbWeights)) {
+      if (term && typeof w === 'number' && combinedContent.includes(term.toLowerCase())) {
+        weightDelta += w;
+      }
+    }
+    if (weightDelta !== 0) {
+      const boundedDelta = Math.max(-20, Math.min(15, weightDelta));
+      score += boundedDelta;
+      reasons.push(boundedDelta > 0 ? `Boosted (+${boundedDelta} pts) from prior relevant feedback.` : `Adjusted (${boundedDelta} pts) from feedback preferences.`);
     }
 
     // 4. Experience Range (Max 15 pts)
@@ -198,6 +245,7 @@ export class MatchingEngine {
       reasons,
       warnings,
       missingFields,
+      manualChecksNeeded: strictRes.manualChecksNeeded || [],
       isTargetFocusMatch,
       matchedFocusName,
       isStage1Eligible: strictRes.isStage1Eligible,

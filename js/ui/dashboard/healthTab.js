@@ -5,9 +5,16 @@ import { escapeHtml } from '../../utils/htmlUtils.js';
 
 export function renderHealthTab(sources = []) {
     const summary = SourceHealthMonitor.summarizeHealth(sources);
+    const zeroStreakSources = sources.filter(s => (s.consecutiveZeroRuns || s.consecutiveFailures || 0) >= 3);
 
     return `
       <div class="dash-panel-card">
+        ${zeroStreakSources.length > 0 ? `
+          <div style="margin-bottom: 1rem; padding: 0.75rem 1rem; border-radius: var(--radius-md); background: var(--badge-lead-bg, rgba(245,158,11,0.12)); border: 1px solid var(--badge-lead-border, #fde68a); color: var(--badge-lead-text, #92400e); font-size: 0.82rem;">
+            <strong>Scraper Silence Alert (&ge; 3 consecutive 0-item / failing runs):</strong>
+            ${zeroStreakSources.map(s => escapeHtml(s.name || s.domain)).join(', ')}
+          </div>
+        ` : ''}
         <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.5rem;">
           <div>
             <h3 style="font-family: var(--font-heading); font-size: 1.25rem; color: var(--text-main); margin: 0 0 0.35rem 0; display: flex; align-items: center; gap: 0.5rem;">

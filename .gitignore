@@ -20,6 +20,7 @@ data/notified-ledger.json
 data/expired_vacancies.json
 data/portal-poll-state.json
 data/missed-vacancies-log.json
+data/feedback-weights.json
 
 # Scratch / temporary files
 scratch/

@@ -13,6 +13,47 @@ import { SourceRegistryService } from '../services/sourceRegistryService.js';
 
 export class VerificationEngine {
   /**
+   * Detects recruitment scam & phishing indicators (personal webmail HR contacts,
+   * selection/security fees, look-alike domains, or guaranteed-joining traps).
+   */
+  static detectScamSignals(vacancy = {}) {
+    const warnings = [];
+    const ver = vacancy.verification || {};
+    const domain = String(ver.sourceDomain || vacancy.domain || '').toLowerCase();
+    const urlStr = String(vacancy.sourceUrl || ver.evidenceUrl || ver.applicationUrl || '').toLowerCase();
+    const text = `${vacancy.title || ''} ${vacancy.description || ''} ${vacancy.extractedSnippet || ''}`.toLowerCase();
+
+    const domainClass = SourceRegistryService.classifyDomain(domain || urlStr);
+
+    // 1. Personal webmail HR contact in a claimed government/PSU vacancy
+    const personalEmailMatch = text.match(/[a-z0-9._%+-]+@(?:gmail\.com|yahoo\.com|yahoo\.co\.in|hotmail\.com|rediffmail\.com)/i);
+    if (personalEmailMatch && (domainClass.isOfficialDomain || /govt|government|ministry|psu|cdac|drdo|isro|upsc|ssc/i.test(text))) {
+      warnings.push(`Suspicious personal webmail contact (${personalEmailMatch[0]}) instead of an official institutional email.`);
+    }
+
+    // 2. Monetary solicitation / WhatsApp-only registration trap
+    if (/\b(?:security\s+deposit|refundable\s+(?:fee|deposit)|pay\s+(?:for|to\s+confirm)\s+(?:selection|joining|offer\s+letter)|whatsapp\s+(?:your\s+resume|for\s+direct\s+joining))\b/i.test(text)) {
+      warnings.push('Potential recruitment scam phrasing detected (selection deposit / WhatsApp direct joining solicitation).');
+    }
+
+    // 3. Look-alike govt domain impersonation
+    if (!domainClass.isOfficialDomain && /(?:upsc|ssc|drdo|isro|cdac|nfsu|rbi|sbi|ibps)[-_]?(?:jobs?|recruit|career|apply|gov)\.(?:com|net|org|in|info)/i.test(`${domain} ${urlStr}`)) {
+      warnings.push(`Look-alike impersonation domain detected (${domain || urlStr}).`);
+    }
+
+    // 4. Urgent 100% job guarantee trap
+    if (/\b(?:100%\s*(?:job\s*)?guarantee|direct\s+joining\s+without\s+exam|pay\s+after\s+selection)\b/i.test(text)) {
+      warnings.push('Unrealistic job guarantee or zero-exam solicitation detected.');
+    }
+
+    const riskLevel = warnings.length >= 2 || warnings.some(w => w.includes('impersonation') || w.includes('deposit'))
+      ? 'HIGH'
+      : (warnings.length === 1 ? 'MEDIUM' : 'NONE');
+
+    return { riskLevel, warnings };
+  }
+
+  /**
    * Evaluates a vacancy against strict verification criteria and generates an audit trail.
    * @param {Object} vacancy - The vacancy record to audit
    * @returns {Object} Verification audit result with status, score, field confidences, and evidence
@@ -21,6 +62,7 @@ export class VerificationEngine {
     const ver = vacancy.verification || {};
     const dates = vacancy.dates || {};
     const now = new Date();
+    const scamAudit = this.detectScamSignals(vacancy);
 
     // Field-level confidence trackers (0.0 to 1.0)
     const fieldConfidence = {
@@ -155,6 +197,21 @@ export class VerificationEngine {
       : 0.10;
 
     // Determine Status:
+    // Status X: Block HIGH-risk scam signals from receiving official verification
+    if (scamAudit.riskLevel === 'HIGH') {
+      return {
+        status: VerificationStatus.VERIFICATION_FAILED,
+        confidenceScore: 0.05,
+        fieldConfidence,
+        uncertainFields: scamAudit.warnings,
+        confirmedFacts: [],
+        scamRisk: scamAudit.riskLevel,
+        scamWarnings: scamAudit.warnings,
+        verificationNotes: `Scam/Phishing Safeguard Triggered: ${scamAudit.warnings[0]}`,
+        auditTimestamp: now.toISOString()
+      };
+    }
+
     // Status A: OFFICIALLY_VERIFIED
     // STRICT RULE: Must originate from an authentic official government/apex domain (.gov.in, .nic.in, .ac.in, cdac.in, etc.)
     // AND possess concrete proof: direct official notice PDF OR direct official application portal (or both).
@@ -166,6 +223,8 @@ export class VerificationEngine {
         fieldConfidence,
         uncertainFields,
         confirmedFacts,
+        scamRisk: scamAudit.riskLevel,
+        scamWarnings: scamAudit.warnings,
         verificationNotes: hasOfficialPdf && hasOfficialApplyLink
           ? 'Fully corroborated against primary official employer portal. Notification PDF and online application gateway verified.'
           : (hasOfficialPdf
@@ -184,6 +243,8 @@ export class VerificationEngine {
         fieldConfidence,
         uncertainFields,
         confirmedFacts,
+        scamRisk: scamAudit.riskLevel,
+        scamWarnings: scamAudit.warnings,
         verificationNotes: 'Discovered via third-party recruitment listing or aggregator, subsequently corroborated with official gazette document or application gateway.',
         auditTimestamp: now.toISOString()
       };
@@ -197,6 +258,8 @@ export class VerificationEngine {
       fieldConfidence,
       uncertainFields,
       confirmedFacts,
+      scamRisk: scamAudit.riskLevel,
+      scamWarnings: scamAudit.warnings,
       verificationNotes: 'Unverified Lead: Third-party announcement. Do not submit sensitive documents until official gazette notice is retrieved.',
       auditTimestamp: now.toISOString()
     };

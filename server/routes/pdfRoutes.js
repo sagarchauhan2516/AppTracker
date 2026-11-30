@@ -77,6 +77,7 @@ export async function handlePdfRoutes(req, res, reqPath) {
 
       const { text, numPages } = await extractTextFromPdfBuffer(buffer);
       const parsedMetadata = GovernmentPdfParser.parseNotificationText(text, targetPdfUrl);
+      const multiPosts = GovernmentPdfParser.splitMultiPostNotification(text, parsedMetadata);
 
       const payloadToCache = {
         sha256,
@@ -84,6 +85,7 @@ export async function handlePdfRoutes(req, res, reqPath) {
         numPages,
         parsedAt: new Date().toISOString(),
         metadata: parsedMetadata,
+        posts: multiPosts,
         textSnippet: text.slice(0, 800).replace(/\s+/g, ' ').trim()
       };
       savePdfCache(sha256, payloadToCache);

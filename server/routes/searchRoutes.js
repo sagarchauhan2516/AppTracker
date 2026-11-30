@@ -209,6 +209,78 @@ export function parseJobDates(title, snippet, pubDateStr, options = {}) {
   };
 }
 
+// Tracks broken or HTML-only SearXNG public mirrors so queries skip failing endpoints cleanly
+const searxngMirrorFailures = new Map();
+const SEARXNG_COOLDOWN_MS = 30 * 60 * 1000;
+
+export function getHealthySearxngMirrors(mirrors = []) {
+  const now = Date.now();
+  return mirrors.filter(m => {
+    const rec = searxngMirrorFailures.get(m);
+    return !rec || rec.cooldownUntil <= now;
+  });
+}
+
+export function markSearxngMirrorStatus(mirror, isHealthy) {
+  if (isHealthy) {
+    searxngMirrorFailures.delete(mirror);
+    return;
+  }
+  const prev = searxngMirrorFailures.get(mirror) || { failures: 0, cooldownUntil: 0 };
+  const failures = prev.failures + 1;
+  searxngMirrorFailures.set(mirror, {
+    failures,
+    cooldownUntil: Date.now() + SEARXNG_COOLDOWN_MS
+  });
+}
+
+/**
+ * Parses public Telegram channel web preview (t.me/s/<channel>) strictly as unverified lead nominations.
+ */
+export function parsePublicTelegramHtml(html = '', channelHandle = 'public_channel') {
+  if (!html || typeof html !== 'string') return [];
+  const leads = [];
+  const blocks = [...html.matchAll(/<div[^>]+class=["'][^"']*tgme_widget_message_wrap[^"']*["'][^>]*>([\s\S]*?)(?=<div[^>]+class=["'][^"']*tgme_widget_message_wrap|$)/gi)];
+  for (const b of blocks.slice(-15)) {
+    const chunk = b[1];
+    const msgMatch = chunk.match(/<div[^>]+class=["'][^"']*tgme_widget_message_text[^"']*["'][^>]*>([\s\S]*?)<\/div>/i);
+    if (!msgMatch) continue;
+    const text = msgMatch[1].replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+    if (!text || !/(?:recruitment|vacancy|vacancies|advt|walk[\s\-]?in|apply|hiring|fellow|project\s*engineer|scientist)/i.test(text)) continue;
+
+    const links = [...chunk.matchAll(/href=["'](https?:\/\/[^"']+)["']/gi)]
+      .map(m => m[1])
+      .filter(u => !/t\.me\//i.test(u) && !/telegram\.org/i.test(u));
+    const officialUrl = links.find(u => /\.(?:gov|nic|ac|res)\.in\b/i.test(u)) || links[0] || `https://t.me/s/${channelHandle}`;
+    const pdfUrl = links.find(u => /\.pdf(?:[\?#]|$)/i.test(u)) || '';
+    const timeMatch = chunk.match(/datetime=["']([^"']+)["']/i);
+    const pubDate = timeMatch ? timeMatch[1] : null;
+    const title = text.split(/[.\n|]/)[0].trim().slice(0, 110);
+    let domain = 't.me';
+    try { domain = new URL(officialUrl).hostname.replace(/^www\./i, ''); } catch (_) {}
+
+    leads.push({
+      title: title || `Telegram Lead (${channelHandle})`,
+      organisation: domain !== 't.me' ? domain.toUpperCase() : `Telegram @${channelHandle}`,
+      domain,
+      sourceCategory: 'THIRD_PARTY_PORTAL',
+      sourceUrl: officialUrl,
+      evidenceUrl: officialUrl,
+      officialNoticePdfUrl: pdfUrl,
+      extractedSnippet: text.slice(0, 280),
+      dates: parseJobDates(title, text, pubDate, { estimateFromFreshPubDate: true }),
+      verification: {
+        status: 'UNVERIFIED_LEAD',
+        sourceDomain: domain,
+        officialNoticePdfUrl: pdfUrl,
+        evidenceUrl: officialUrl
+      },
+      isLiveDiscovered: true
+    });
+  }
+  return leads;
+}
+
 export async function handleSearchRoutes(req, res, reqPath) {
   // 1. Google Apps Script Webhook Ping / Test
   if (reqPath === '/api/test-webhook' && req.method === 'POST') {
@@ -570,24 +642,29 @@ export async function handleSearchRoutes(req, res, reqPath) {
     return true;
   }
 
-  // 4b. Live Public Feeds Proxy
+  // 4b. Live Public Feeds Proxy (Aggregator RSS + Google News RSS + Bing News RSS + Public t.me/s/ leads)
   if (reqPath === '/api/live-feeds' && req.method === 'POST') {
     try {
       const body = await readRequestBody(req);
-      const query = (body.query || '').toLowerCase().trim();
+      const rawQuery = (body.query || '').trim();
+      const query = rawQuery.toLowerCase();
+      const newsQuery = encodeURIComponent(rawQuery || 'government recruitment cyber forensics engineer india');
+      const customAlerts = Array.isArray(body.googleAlertRssUrls) ? body.googleAlertRssUrls.filter(u => /^https?:\/\//i.test(u)) : [];
+
       const feedUrls = [
+        `https://news.google.com/rss/search?q=${newsQuery}&hl=en-IN&gl=IN&ceid=IN:en`,
+        `https://www.bing.com/news/search?q=${newsQuery}&format=rss`,
+        ...customAlerts,
+        'https://www.ncs.gov.in/rss/all-jobs.xml',
         'https://www.freejobalert.com/feed',
         'https://www.freejobalert.com/it-jobs/feed/',
         'https://www.freejobalert.com/police-defence-jobs/feed/',
         'https://www.freejobalert.com/engineering-jobs/feed/',
-        'https://www.sarkariresult.com/feed/',
-        'https://www.indgovtjobs.in/feeds/posts/default?alt=rss',
-        'https://www.ncs.gov.in/rss/all-jobs.xml',
-        'https://www.freshersworld.com/feed/government-jobs'
+        'https://www.indgovtjobs.in/feeds/posts/default?alt=rss'
       ];
 
       const allLeads = [];
-      for (const feedUrl of feedUrls) {
+      await Promise.allSettled(feedUrls.map(async (feedUrl) => {
         try {
           const resFeed = await fetch(feedUrl, {
             headers: {
@@ -595,56 +672,79 @@ export async function handleSearchRoutes(req, res, reqPath) {
             },
             signal: AbortSignal.timeout(6000)
           });
-          if (resFeed.ok) {
-            const xml = await resFeed.text();
-            const itemRegex = /<item>([\s\S]*?)<\/item>/gi;
-            let match;
-            while ((match = itemRegex.exec(xml)) !== null && allLeads.length < 40) {
-              const itemXml = match[1];
-              const titleRaw = (itemXml.match(/<title><!\[CDATA\[(.*?)\]\]><\/title>/i) || itemXml.match(/<title>(.*?)<\/title>/i) || [])[1] || '';
-              const link = (itemXml.match(/<link>(.*?)<\/link>/i) || [])[1] || '';
-              const pubDate = (itemXml.match(/<pubDate>(.*?)<\/pubDate>/i) || [])[1] || '';
-              const descRaw = (itemXml.match(/<description><!\[CDATA\[(.*?)\]\]><\/description>/i) || itemXml.match(/<description>(.*?)<\/description>/i) || [])[1] || '';
+          if (!resFeed.ok) return;
+          const xml = await resFeed.text();
+          const itemRegex = /<(?:item|entry)>([\s\S]*?)<\/(?:item|entry)>/gi;
+          let match;
+          while ((match = itemRegex.exec(xml)) !== null && allLeads.length < 55) {
+            const itemXml = match[1];
+            const titleRaw = (itemXml.match(/<title[^>]*><!\[CDATA\[(.*?)\]\]><\/title>/i) || itemXml.match(/<title[^>]*>(.*?)<\/title>/i) || [])[1] || '';
+            const link = ((itemXml.match(/<link>([^<]+)<\/link>/i) || itemXml.match(/<link[^>]+href=["']([^"']+)["']/i) || [])[1] || '').trim();
+            const pubDate = (itemXml.match(/<(?:pubDate|updated)>([^<]+)<\/(?:pubDate|updated)>/i) || [])[1] || '';
+            const descRaw = (itemXml.match(/<(?:description|summary)[^>]*><!\[CDATA\[(.*?)\]\]><\/(?:description|summary)>/i) || itemXml.match(/<(?:description|summary)[^>]*>([\s\S]*?)<\/(?:description|summary)>/i) || [])[1] || '';
 
-              const title = titleRaw.replace(/&#8211;/g, '-').replace(/&amp;/g, '&').replace(/<[^>]+>/g, '').trim();
-              const snippet = descRaw.replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim().slice(0, 300);
+            const title = titleRaw.replace(/&#8211;/g, '-').replace(/&amp;/g, '&').replace(/<[^>]+>/g, '').trim();
+            const snippet = descRaw.replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim().slice(0, 300);
 
-              if (title && link) {
-                const queryWords = query.split(/\s+/).filter(w => w.length > 2 && !['and', 'the', 'for', 'with', 'site:'].includes(w));
-                const textToMatch = `${title} ${snippet}`.toLowerCase();
-                const matches = queryWords.length === 0 || queryWords.some(w => textToMatch.includes(w));
+            if (title && link) {
+              const queryWords = query.split(/\s+/).filter(w => w.length > 2 && !['and', 'the', 'for', 'with', 'site:', 'filetype:'].includes(w));
+              const textToMatch = `${title} ${snippet}`.toLowerCase();
+              const isNewsFeed = /news\.google\.com|bing\.com\/news/i.test(feedUrl);
+              const matches = isNewsFeed || queryWords.length === 0 || queryWords.some(w => textToMatch.includes(w));
 
-                if (matches) {
-                  let hostname = 'official.gov.in';
-                  try { hostname = new URL(link).hostname.replace(/^www\./i, ''); } catch (_) {}
+              if (matches) {
+                let hostname = 'official.gov.in';
+                try { hostname = new URL(link).hostname.replace(/^www\./i, ''); } catch (_) {}
+                const isOfficial = /\.(?:gov|nic|ac|res)\.in$/i.test(hostname);
 
-                  const orgMatch = title.match(/^([A-Za-z0-9\s]{3,25}?)(?:\s+Recruitment|\s+Notification|\s+Exam|\s+Result|\s+–|\s+-)/i);
-                  const organisation = orgMatch ? orgMatch[1].trim() : 'Public Recruitment Authority';
-                  const jobDates = parseJobDates(title, snippet, pubDate, { estimateFromFreshPubDate: true });
+                const orgMatch = title.match(/^([A-Za-z0-9\s]{3,25}?)(?:\s+Recruitment|\s+Notification|\s+Exam|\s+Result|\s+–|\s+-)/i);
+                const organisation = orgMatch ? orgMatch[1].trim() : 'Public Recruitment Authority';
+                const jobDates = parseJobDates(title, snippet, pubDate, { estimateFromFreshPubDate: true });
 
-                  allLeads.push({
-                    title,
-                    organisation,
-                    domain: hostname,
-                    sourceCategory: 'OFFICIAL_EMPLOYER',
-                    sourceUrl: link,
-                    evidenceUrl: link,
-                    officialNoticePdfUrl: (link.toLowerCase().endsWith('.pdf')) ? link : '',
-                    extractedSnippet: snippet || `Official vacancy notice published on ${hostname}.`,
-                    dates: jobDates,
-                    isLiveDiscovered: true
-                  });
-                }
+                allLeads.push({
+                  title,
+                  organisation,
+                  domain: hostname,
+                  sourceCategory: isOfficial ? 'OFFICIAL_EMPLOYER' : 'THIRD_PARTY_PORTAL',
+                  sourceUrl: link,
+                  evidenceUrl: link,
+                  officialNoticePdfUrl: (link.toLowerCase().endsWith('.pdf')) ? link : '',
+                  extractedSnippet: snippet || `Vacancy announcement surfaced via ${hostname}.`,
+                  dates: jobDates,
+                  verification: {
+                    status: isOfficial ? 'CROSS_CHECKED' : 'UNVERIFIED_LEAD',
+                    sourceDomain: hostname,
+                    evidenceUrl: link
+                  },
+                  isLiveDiscovered: true
+                });
               }
             }
           }
         } catch (_) {}
-      }
+      }));
+
+      // Optional public Telegram channel previews (strictly UNVERIFIED_LEAD nominations)
+      const telegramChannels = Array.isArray(body.telegramChannels) ? body.telegramChannels : [];
+      await Promise.allSettled(telegramChannels.slice(0, 4).map(async (rawCh) => {
+        const handle = String(rawCh || '').replace(/^@/, '').replace(/^https?:\/\/t\.me\/(?:s\/)?/i, '').trim();
+        if (!/^[a-zA-Z0-9_]{4,40}$/.test(handle)) return;
+        try {
+          const tgRes = await fetch(`https://t.me/s/${handle}`, {
+            headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' },
+            signal: AbortSignal.timeout(5000)
+          });
+          if (tgRes.ok) {
+            const html = await tgRes.text();
+            allLeads.push(...parsePublicTelegramHtml(html, handle));
+          }
+        } catch (_) {}
+      }));
 
       sendJson(res, 200, {
         success: true,
-        leads: allLeads,
-        provider: 'Live Public Career Feeds (RSS)'
+        leads: allLeads.slice(0, 60),
+        provider: 'Live Official Feeds, Google/Bing News RSS & Alerts'
       });
     } catch (err) {
       sendJson(res, 500, { success: false, error: err.message });
@@ -665,7 +765,9 @@ export async function handleSearchRoutes(req, res, reqPath) {
 
       if (providerType === 'SEARXNG') {
         const userEndpoint = (endpoint || 'https://www.isci.si').replace(/\/+$/, '');
-        const candidateMirrors = [...new Set([userEndpoint, ...PUBLIC_SEARXNG_MIRRORS].filter(Boolean))];
+        const allCandidates = [...new Set([userEndpoint, ...PUBLIC_SEARXNG_MIRRORS].filter(Boolean))];
+        const healthyCandidates = getHealthySearxngMirrors(allCandidates);
+        const candidateMirrors = healthyCandidates.length > 0 ? healthyCandidates : allCandidates;
         let successfulData = null;
         let successfulMirror = null;
 
@@ -682,12 +784,17 @@ export async function handleSearchRoutes(req, res, reqPath) {
             if (response.ok && contentType.includes('json')) {
               const data = await response.json();
               if (data.results && data.results.length > 0) {
+                markSearxngMirrorStatus(mirror, true);
                 successfulData = data;
                 successfulMirror = mirror;
                 break;
               }
+            } else {
+              markSearxngMirrorStatus(mirror, false);
             }
-          } catch (_) {}
+          } catch (_) {
+            markSearxngMirrorStatus(mirror, false);
+          }
         }
 
         if (successfulData && successfulData.results) {

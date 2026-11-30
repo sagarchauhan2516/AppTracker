@@ -22,8 +22,11 @@
  * - Official PDF metadata verification for C-DAC & BEL notifications
  */
 
+import fs from 'fs';
+import path from 'path';
 import https from 'https';
 import {
+  ROOT_DIR,
   decryptCdacPayload,
   extractTextFromPdfBuffer,
   saveLearnedSource,
@@ -31,6 +34,51 @@ import {
 } from '../context.js';
 import { parseIndianDate, parseJobDates } from '../routes/searchRoutes.js';
 import { PageDiffEngine } from '../../js/engine/pageDiffEngine.js';
+import { isLikelySpaShell, fetchRenderedHtmlWithPlaywright } from './playwrightScraper.js';
+
+const PORTAL_POLL_STATE_FILE = path.join(ROOT_DIR, 'data', 'portal-poll-state.json');
+export const TIER_INTERVAL_MS = {
+  HIGH: 3 * 60 * 60 * 1000,       // Every 3 hours (UPSC, SSC, DRDO, ISRO, C-DAC, CERT-In, NFSU)
+  MEDIUM: 24 * 60 * 60 * 1000,    // Daily (PSUs, Banks, FSLs, IITs)
+  WEEKLY: 7 * 24 * 60 * 60 * 1000 // Weekly (Employment News, NCS sweep)
+};
+
+export function inferEmploymentType(text = '') {
+  const t = String(text || '').toLowerCase();
+  if (/\b(?:walk[\s\-]*in|contract(?:ual)?|fixed\s*term|purely\s*temporary|tenure|project\s*(?:based|engineer|associate|staff)|संविदा)\b/i.test(t)) {
+    return 'Contractual';
+  }
+  if (/\b(?:jrf|srf|junior\s*research\s*fellow|senior\s*research\s*fellow|research\s*associate|fellowship|post[\s\-]*doctoral)\b/i.test(t)) {
+    return 'Fellowship / JRF-SRF';
+  }
+  if (/\b(?:apprentice|apprenticeship|trainee|graduate\s*trainee|industrial\s*trainee)\b/i.test(t)) {
+    return 'Apprentice / Trainee';
+  }
+  if (/\b(?:deputation|absorption|short[\s\-]*term\s*contract)\b/i.test(t)) {
+    return 'Deputation';
+  }
+  if (/\b(?:empanelment|consultant|advisor|adjunct|engagement)\b/i.test(t)) {
+    return 'Empanelment / Consultant';
+  }
+  return 'Permanent / Regular';
+}
+
+function loadPortalPollState() {
+  try {
+    if (fs.existsSync(PORTAL_POLL_STATE_FILE)) {
+      return JSON.parse(fs.readFileSync(PORTAL_POLL_STATE_FILE, 'utf8') || '{}');
+    }
+  } catch (_) {}
+  return {};
+}
+
+function savePortalPollState(state) {
+  try {
+    const dir = path.dirname(PORTAL_POLL_STATE_FILE);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(PORTAL_POLL_STATE_FILE, JSON.stringify(state, null, 2), 'utf8');
+  } catch (_) {}
+}
 
 // Relax TLS certificate verification for Indian governmental and autonomous apex PKI authorities (CCA/NIC root certs)
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
@@ -173,9 +221,10 @@ export function isNonVacancyOrClosedNotice(title = '', url = '') {
     return true;
   }
 
-  // Exclude explicit Hindi-only rows when English equivalent exists
+  // Allow genuine Hindi recruitment circulars containing भर्ती/रिक्ति/विज्ञापन/संविदा; reject unrelated Hindi nav links
   if (/^[\u0900-\u097F\s0-9\-\(\)\[\]\/,\.:]+$/.test(cleanTitle)) {
-    return true;
+    const hasHindiJobKeyword = /(?:भर्ती|रिक्ति|विज्ञापन|संविदा|पद|आवेदन|चयन)/.test(cleanTitle);
+    if (!hasHindiJobKeyword) return true;
   }
 
   return false;
@@ -248,9 +297,10 @@ async function inspectOfficialPdfMeta(pdfUrl) {
 }
 
 /**
- * Monitored Apex Scraper Registry
+ * Monitored Apex Scraper Registry (34 Portals across Tiered Polling Cadences)
  */
 export const MONITORED_APEX_SCRAPERS = [
+  // --- HIGH-YIELD TIER (Polled every 3 hours) ---
   {
     id: 'scraper-cdac',
     name: 'Centre for Development of Advanced Computing (C-DAC)',
@@ -259,6 +309,7 @@ export const MONITORED_APEX_SCRAPERS = [
     portalUrl: 'https://careers.cdac.in',
     fallbackUrl: 'https://www.cdac.in/index.aspx?id=current_jobs',
     category: 'Autonomous Govt Institution',
+    tier: 'HIGH',
     description: 'Premier R&D organization of MeitY for Supercomputing, Cyber Forensics & IT',
     supportsEncryptedApi: true,
     enabled: true
@@ -272,57 +323,8 @@ export const MONITORED_APEX_SCRAPERS = [
     regularRecruitmentUrl: 'https://nfsu.ac.in/Regular_Recruitment',
     contractualRecruitmentUrl: 'https://nfsu.ac.in/Contractual_Recruitment',
     category: 'Institution of National Importance (MHA)',
+    tier: 'HIGH',
     description: 'Premier national forensics university under Ministry of Home Affairs',
-    enabled: true
-  },
-  {
-    id: 'scraper-bel',
-    name: 'Bharat Electronics Limited (BEL)',
-    shortName: 'BEL',
-    domain: 'bel-india.in',
-    portalUrl: 'https://bel-india.in/job-notifications/',
-    category: 'Public Sector Undertaking (PSU)',
-    description: 'Navratna Defence PSU recruiting Network & Cyber Security, Homeland Security & Software Engineers',
-    enabled: true
-  },
-  {
-    id: 'scraper-csir',
-    name: 'Council of Scientific and Industrial Research (CSIR)',
-    shortName: 'CSIR',
-    domain: 'csir.res.in',
-    portalUrl: 'https://www.csir.res.in/en/career-opportunities/recruitment',
-    category: 'Autonomous Govt Institution',
-    description: 'National R&D laboratories recruiting Scientific, Technical and Project personnel',
-    enabled: true
-  },
-  {
-    id: 'scraper-powergrid',
-    name: 'Power Grid Corporation of India (POWERGRID)',
-    shortName: 'POWERGRID',
-    domain: 'powergrid.in',
-    portalUrl: 'https://www.powergrid.in/job-opportunities',
-    category: 'Public Sector Undertaking (PSU)',
-    description: 'Maharatna PSU recruiting Computer Science, IT & Electronics Engineers',
-    enabled: true
-  },
-  {
-    id: 'scraper-isro',
-    name: 'Indian Space Research Organisation (ISRO)',
-    shortName: 'ISRO',
-    domain: 'isro.gov.in',
-    portalUrl: 'https://www.isro.gov.in/Careers.html',
-    category: 'Central Government',
-    description: 'Department of Space recruiting Scientist/Engineer SC and Technical positions',
-    enabled: true
-  },
-  {
-    id: 'scraper-rbi',
-    name: 'Reserve Bank of India (RBI)',
-    shortName: 'RBI',
-    domain: 'rbi.org.in',
-    portalUrl: 'https://opportunities.rbi.org.in/scripts/vacancies.aspx',
-    category: 'Central Recruitment Board',
-    description: 'RBI Specialist Officers, IT & Cyber Security cadre openings',
     enabled: true
   },
   {
@@ -332,6 +334,7 @@ export const MONITORED_APEX_SCRAPERS = [
     domain: 'nielit.gov.in',
     portalUrl: 'https://recruit-delhi.nielit.gov.in/',
     category: 'Autonomous Scientific Society (MeitY)',
+    tier: 'HIGH',
     description: 'Central recruitment authority for Scientist B & Scientific Officers across Govt',
     enabled: true
   },
@@ -342,6 +345,7 @@ export const MONITORED_APEX_SCRAPERS = [
     domain: 'rac.gov.in',
     portalUrl: 'https://rac.gov.in',
     category: 'Central Government (Ministry of Defence)',
+    tier: 'HIGH',
     description: 'Recruitment and Assessment Centre for Scientist B and Technical cadres',
     enabled: true
   },
@@ -352,6 +356,7 @@ export const MONITORED_APEX_SCRAPERS = [
     domain: 'upsc.gov.in',
     portalUrl: 'https://upsc.gov.in/advertisements/',
     category: 'Central Recruitment Board',
+    tier: 'HIGH',
     description: 'Specialist officer, Senior Scientific Officer & Cyber forensics examinations',
     enabled: true
   },
@@ -362,7 +367,397 @@ export const MONITORED_APEX_SCRAPERS = [
     domain: 'cert-in.org.in',
     portalUrl: 'https://www.cert-in.org.in/s2cMainServlet?pageid=VLNLISTRE',
     category: 'Apex National Cyber Security Agency (MeitY)',
+    tier: 'HIGH',
     description: 'National nodal agency for responding to computer security incidents',
+    enabled: true
+  },
+  {
+    id: 'scraper-isro',
+    name: 'Indian Space Research Organisation (ISRO)',
+    shortName: 'ISRO',
+    domain: 'isro.gov.in',
+    portalUrl: 'https://www.isro.gov.in/Careers.html',
+    category: 'Central Government',
+    tier: 'HIGH',
+    description: 'Department of Space recruiting Scientist/Engineer SC and Technical positions',
+    enabled: true
+  },
+  {
+    id: 'scraper-ssc',
+    name: 'Staff Selection Commission (SSC)',
+    shortName: 'SSC',
+    domain: 'ssc.gov.in',
+    portalUrl: 'https://ssc.gov.in/portal/notices',
+    category: 'Central Recruitment Board',
+    tier: 'HIGH',
+    description: 'Scientific Assistant (IMD), Selection Posts & Junior Engineer technical cadres',
+    enabled: true
+  },
+  {
+    id: 'scraper-bel',
+    name: 'Bharat Electronics Limited (BEL)',
+    shortName: 'BEL',
+    domain: 'bel-india.in',
+    portalUrl: 'https://bel-india.in/job-notifications/',
+    category: 'Public Sector Undertaking (PSU)',
+    tier: 'HIGH',
+    description: 'Navratna Defence PSU recruiting Network & Cyber Security, Homeland Security & Software Engineers',
+    enabled: true
+  },
+  {
+    id: 'scraper-csir',
+    name: 'Council of Scientific and Industrial Research (CSIR)',
+    shortName: 'CSIR',
+    domain: 'csir.res.in',
+    portalUrl: 'https://www.csir.res.in/en/career-opportunities/recruitment',
+    category: 'Autonomous Govt Institution',
+    tier: 'HIGH',
+    description: 'National R&D laboratories recruiting Scientific, Technical and Project personnel',
+    enabled: true
+  },
+  {
+    id: 'scraper-powergrid',
+    name: 'Power Grid Corporation of India (POWERGRID)',
+    shortName: 'POWERGRID',
+    domain: 'powergrid.in',
+    portalUrl: 'https://www.powergrid.in/job-opportunities',
+    category: 'Public Sector Undertaking (PSU)',
+    tier: 'HIGH',
+    description: 'Maharatna PSU recruiting Computer Science, IT & Electronics Engineers',
+    enabled: true
+  },
+  {
+    id: 'scraper-rbi',
+    name: 'Reserve Bank of India (RBI)',
+    shortName: 'RBI',
+    domain: 'rbi.org.in',
+    portalUrl: 'https://opportunities.rbi.org.in/scripts/vacancies.aspx',
+    category: 'Central Recruitment Board',
+    tier: 'HIGH',
+    description: 'RBI Specialist Officers, IT & Cyber Security cadre openings',
+    enabled: true
+  },
+
+  // --- MEDIUM-YIELD TIER (Polled daily: Forensics, Intelligence, IT PSUs, Banks, IITs) ---
+  {
+    id: 'scraper-dfss',
+    name: 'Directorate of Forensic Science Services (DFSS / MHA)',
+    shortName: 'DFSS',
+    domain: 'dfs.nic.in',
+    portalUrl: 'https://dfs.nic.in/vacancies',
+    category: 'Central Forensics Directorate (MHA)',
+    tier: 'MEDIUM',
+    description: 'Central Forensic Science Laboratories (CFSLs) and Forensic Scientist posts',
+    enabled: true
+  },
+  {
+    id: 'scraper-i4c',
+    name: 'Indian Cyber Crime Coordination Centre (I4C / MHA)',
+    shortName: 'I4C',
+    domain: 'i4c.mha.gov.in',
+    portalUrl: 'https://i4c.mha.gov.in/careers.aspx',
+    category: 'Cyber Investigation Agency (MHA)',
+    tier: 'MEDIUM',
+    description: 'National cybercrime threat intelligence, DFIR & specialist roles',
+    enabled: true
+  },
+  {
+    id: 'scraper-cbi',
+    name: 'Central Bureau of Investigation (CBI)',
+    shortName: 'CBI',
+    domain: 'cbi.gov.in',
+    portalUrl: 'https://cbi.gov.in/vacancies',
+    category: 'Central Investigation Agency',
+    tier: 'MEDIUM',
+    description: 'CBI Cyber Forensics, Technical Officers & CFSL Delhi appointments',
+    enabled: true
+  },
+  {
+    id: 'scraper-nia',
+    name: 'National Investigation Agency (NIA)',
+    shortName: 'NIA',
+    domain: 'nia.gov.in',
+    portalUrl: 'https://www.nia.gov.in/recruitment-notice.htm',
+    category: 'Central Investigation Agency (MHA)',
+    tier: 'MEDIUM',
+    description: 'NIA Cyber Forensics Examiner, Network Analyst & Investigation Specialist roles',
+    enabled: true
+  },
+  {
+    id: 'scraper-ntro',
+    name: 'National Technical Research Organisation (NTRO)',
+    shortName: 'NTRO',
+    domain: 'ntro.gov.in',
+    portalUrl: 'https://ntro.gov.in/welcome/recruitements',
+    category: 'Technical Intelligence Agency',
+    tier: 'MEDIUM',
+    description: 'Technical Officer, Scientist B, Analyst & Aviation/Cyber specialists',
+    enabled: true
+  },
+  {
+    id: 'scraper-ncrb',
+    name: 'National Crime Records Bureau (NCRB)',
+    shortName: 'NCRB',
+    domain: 'ncrb.gov.in',
+    portalUrl: 'https://ncrb.gov.in/en/vacancy',
+    category: 'Central Police IT Body (MHA)',
+    tier: 'MEDIUM',
+    description: 'CCTNS, AFIS & national criminal data systems IT recruitment',
+    enabled: true
+  },
+  {
+    id: 'scraper-nciipc',
+    name: 'National Critical Information Infrastructure Protection Centre (NCIIPC)',
+    shortName: 'NCIIPC',
+    domain: 'nciipc.gov.in',
+    portalUrl: 'https://nciipc.gov.in/',
+    category: 'Critical Cyber Infrastructure Agency',
+    tier: 'MEDIUM',
+    description: 'Vulnerability & Security Analysts for critical national infrastructure',
+    enabled: true
+  },
+  {
+    id: 'scraper-fsl-gujarat',
+    name: 'Directorate of Forensic Science, Gujarat (FSL Gujarat)',
+    shortName: 'FSL Gujarat',
+    domain: 'dfs.gujarat.gov.in',
+    portalUrl: 'https://dfs.gujarat.gov.in/recruitment',
+    category: 'State Forensic Science Laboratory',
+    tier: 'MEDIUM',
+    description: 'State FSL Cyber Forensic & Scientific Officer recruitment',
+    enabled: true
+  },
+  {
+    id: 'scraper-dfsl-maharashtra',
+    name: 'Directorate of Forensic Science Laboratories, Maharashtra (DFSL)',
+    shortName: 'DFSL Maharashtra',
+    domain: 'dfsl.maharashtra.gov.in',
+    portalUrl: 'https://dfsl.maharashtra.gov.in/en/recruitment',
+    category: 'State Forensic Science Laboratory',
+    tier: 'MEDIUM',
+    description: 'State FSL Digital Forensics & Assistant Chemical Analyser posts',
+    enabled: true
+  },
+  {
+    id: 'scraper-stpi',
+    name: 'Software Technology Parks of India (STPI)',
+    shortName: 'STPI',
+    domain: 'stpi.in',
+    portalUrl: 'https://www.stpi.in/en/careers',
+    category: 'Autonomous Govt Society (MeitY)',
+    tier: 'MEDIUM',
+    description: 'IT Infrastructure, Cybersecurity & Member Technical Support positions',
+    enabled: true
+  },
+  {
+    id: 'scraper-cdot',
+    name: 'Centre for Development of Telematics (C-DOT)',
+    shortName: 'C-DOT',
+    domain: 'cdot.in',
+    portalUrl: 'https://www.cdot.in/cdotweb/web/careers.php',
+    category: 'Autonomous Telecom R&D Body',
+    tier: 'MEDIUM',
+    description: 'Research Engineers & Security Researchers in Telecom & 5G Security',
+    enabled: true
+  },
+  {
+    id: 'scraper-uidai',
+    name: 'Unique Identification Authority of India (UIDAI)',
+    shortName: 'UIDAI',
+    domain: 'uidai.gov.in',
+    portalUrl: 'https://uidai.gov.in/en/about-uidai/work-with-uidai/current-vacancies.html',
+    category: 'Statutory Authority (MeitY)',
+    tier: 'MEDIUM',
+    description: 'Assistant Section Officer, Technical & Biometric Security recruitment',
+    enabled: true
+  },
+  {
+    id: 'scraper-npci',
+    name: 'National Payments Corporation of India (NPCI)',
+    shortName: 'NPCI',
+    domain: 'npci.org.in',
+    portalUrl: 'https://www.npci.org.in/careers',
+    category: 'Public Digital Payments Infrastructure',
+    tier: 'MEDIUM',
+    description: 'UPI Infrastructure, Payments Security & Technology roles',
+    enabled: true
+  },
+  {
+    id: 'scraper-barc',
+    name: 'Bhabha Atomic Research Centre (BARC)',
+    shortName: 'BARC',
+    domain: 'barc.gov.in',
+    portalUrl: 'https://recruit.barc.gov.in/barcrecruit/',
+    category: 'Department of Atomic Energy',
+    tier: 'MEDIUM',
+    description: 'OCES/DGFS Scientific Officers, Technical Officers & CS/IT Engineers',
+    enabled: true
+  },
+  {
+    id: 'scraper-npcil',
+    name: 'Nuclear Power Corporation of India (NPCIL)',
+    shortName: 'NPCIL',
+    domain: 'npcilcareers.co.in',
+    portalUrl: 'https://www.npcilcareers.co.in/MainSite/default.aspx',
+    category: 'Public Sector Undertaking (PSU)',
+    tier: 'MEDIUM',
+    description: 'Executive Trainees & Technical Officer IT/Electronics posts',
+    enabled: true
+  },
+  {
+    id: 'scraper-ecil',
+    name: 'Electronics Corporation of India Limited (ECIL)',
+    shortName: 'ECIL',
+    domain: 'ecil.co.in',
+    portalUrl: 'https://www.ecil.co.in/jobs.html',
+    category: 'Public Sector Undertaking (PSU)',
+    tier: 'MEDIUM',
+    description: 'Technical Officers, Project Engineers & Graduate Engineer Trainees',
+    enabled: true
+  },
+  {
+    id: 'scraper-hal',
+    name: 'Hindustan Aeronautics Limited (HAL)',
+    shortName: 'HAL',
+    domain: 'hal-india.co.in',
+    portalUrl: 'https://hal-india.co.in/career',
+    category: 'Navratna Defence PSU',
+    tier: 'MEDIUM',
+    description: 'Management Trainees (CS/IT/ECE), Avionics & Cybersecurity positions',
+    enabled: true
+  },
+  {
+    id: 'scraper-bdl',
+    name: 'Bharat Dynamics Limited (BDL)',
+    shortName: 'BDL',
+    domain: 'bdl-india.in',
+    portalUrl: 'https://bdl-india.in/recruitment-advts',
+    category: 'Defence PSU',
+    tier: 'MEDIUM',
+    description: 'Project Engineers, Management Trainees & Electronics/IT Officers',
+    enabled: true
+  },
+  {
+    id: 'scraper-bhel',
+    name: 'Bharat Heavy Electricals Limited (BHEL)',
+    shortName: 'BHEL',
+    portalUrl: 'https://careers.bhel.in/',
+    domain: 'careers.bhel.in',
+    category: 'Maharatna PSU',
+    tier: 'MEDIUM',
+    description: 'Engineer Trainees, IT Systems & Fixed-Tenure Engineers',
+    enabled: true
+  },
+  {
+    id: 'scraper-ibps',
+    name: 'Institute of Banking Personnel Selection (IBPS)',
+    shortName: 'IBPS',
+    domain: 'ibps.in',
+    portalUrl: 'https://www.ibps.in/index.php/specialist-officers/',
+    category: 'Banking Recruitment Authority',
+    tier: 'MEDIUM',
+    description: 'IBPS SO IT Officer Scale I/II & Specialist Cadre notifications',
+    enabled: true
+  },
+  {
+    id: 'scraper-sbi',
+    name: 'State Bank of India (SBI Careers)',
+    shortName: 'SBI',
+    domain: 'sbi.co.in',
+    portalUrl: 'https://sbi.co.in/web/careers/current-openings',
+    category: 'Public Sector Banking Authority',
+    tier: 'MEDIUM',
+    description: 'SBI Specialist Cadre Officers (SCO) Cyber Security, Cloud & IT',
+    enabled: true
+  },
+  {
+    id: 'scraper-nabard',
+    name: 'National Bank for Agriculture & Rural Development (NABARD)',
+    shortName: 'NABARD',
+    domain: 'nabard.org',
+    portalUrl: 'https://www.nabard.org/careers-notices1.aspx?cid=693&id=26',
+    category: 'Apex Development Bank',
+    tier: 'MEDIUM',
+    description: 'Specialist Consultants, Cyber Security & IT Manager openings',
+    enabled: true
+  },
+  {
+    id: 'scraper-sebi',
+    name: 'Securities and Exchange Board of India (SEBI)',
+    shortName: 'SEBI',
+    domain: 'sebi.gov.in',
+    portalUrl: 'https://www.sebi.gov.in/sebiweb/other/career.jsp',
+    category: 'Regulatory Authority',
+    tier: 'MEDIUM',
+    description: 'SEBI Grade A Officer (Information Technology Stream)',
+    enabled: true
+  },
+  {
+    id: 'scraper-iitd',
+    name: 'Indian Institute of Technology Delhi (IIT Delhi)',
+    shortName: 'IIT Delhi',
+    domain: 'iitd.ac.in',
+    portalUrl: 'https://home.iitd.ac.in/jobs-iitd.php',
+    category: 'Institute of National Importance',
+    tier: 'MEDIUM',
+    description: 'Project Associate, JRF/SRF, Cyber Research & Technical Staff roles',
+    enabled: true
+  },
+  {
+    id: 'scraper-iitb',
+    name: 'Indian Institute of Technology Bombay (IIT Bombay)',
+    shortName: 'IIT Bombay',
+    domain: 'iitb.ac.in',
+    portalUrl: 'https://www.iitb.ac.in/en/careers/staff-recruitment',
+    category: 'Institute of National Importance',
+    tier: 'MEDIUM',
+    description: 'Project Software Engineer, Research Fellow & Technical Officer openings',
+    enabled: true
+  },
+  {
+    id: 'scraper-iitm',
+    name: 'Indian Institute of Technology Madras (IIT Madras)',
+    shortName: 'IIT Madras',
+    domain: 'iitm.ac.in',
+    portalUrl: 'https://www.iitm.ac.in/careers',
+    category: 'Institute of National Importance',
+    tier: 'MEDIUM',
+    description: 'ICSR Project Associates, Research Fellows & Technical Staff posts',
+    enabled: true
+  },
+  {
+    id: 'scraper-iisc',
+    name: 'Indian Institute of Science (IISc Bengaluru)',
+    shortName: 'IISc',
+    domain: 'iisc.ac.in',
+    portalUrl: 'https://iisc.ac.in/positions-open/',
+    category: 'Apex Research University',
+    tier: 'MEDIUM',
+    description: 'Project Associate, Systems Administrator & Research Staff notices',
+    enabled: true
+  },
+
+  // --- WEEKLY SWEEP TIER (National Aggregators / Gazettes) ---
+  {
+    id: 'scraper-ncs',
+    name: 'National Career Service (NCS / Ministry of Labour)',
+    shortName: 'NCS',
+    domain: 'ncs.gov.in',
+    portalUrl: 'https://www.ncs.gov.in/rss/all-jobs.xml',
+    category: 'Authorised National Portal',
+    tier: 'WEEKLY',
+    description: 'Centralized public employment exchange RSS & govt notices sweep',
+    enabled: true
+  },
+  {
+    id: 'scraper-employmentnews',
+    name: 'Employment News / Rozgar Samachar',
+    shortName: 'Employment News',
+    domain: 'employmentnews.gov.in',
+    portalUrl: 'https://employmentnews.gov.in/NewEmp/More.aspx',
+    category: 'Weekly Official Gazette',
+    tier: 'WEEKLY',
+    description: 'Weekly Government of India Gazette recruitment compilation',
     enabled: true
   }
 ];
@@ -373,18 +768,36 @@ export class ApexPortalScraper {
    * Returns only verified ACTIVE/OPEN vacancies unless includeExpired=true.
    */
   static async scrapeAllApexPortals(options = {}) {
-    const { targetDomains = [], includeExpired = false } = options;
+    const { targetDomains = [], includeExpired = false, respectTiers = false, forceRefresh = false } = options;
     const t0 = Date.now();
     const results = [];
     const portalStatuses = {};
+    const zeroRunAlerts = [];
+    const pollState = loadPortalPollState();
+    const nowMs = Date.now();
 
     const activeScrapers = MONITORED_APEX_SCRAPERS.filter(scraper => {
       if (!scraper.enabled) return false;
-      if (targetDomains.length === 0) return true;
-      return targetDomains.some(td => {
-        const cleanTd = td.toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
-        return scraper.domain.includes(cleanTd) || cleanTd.includes(scraper.domain);
-      });
+      if (targetDomains.length > 0) {
+        return targetDomains.some(td => {
+          const cleanTd = td.toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+          return scraper.domain.includes(cleanTd) || cleanTd.includes(scraper.domain);
+        });
+      }
+      if (respectTiers && !forceRefresh) {
+        const lastAt = pollState[scraper.id]?.lastCheckedAt ? new Date(pollState[scraper.id].lastCheckedAt).getTime() : 0;
+        const interval = TIER_INTERVAL_MS[scraper.tier || 'MEDIUM'] || TIER_INTERVAL_MS.MEDIUM;
+        if (lastAt && (nowMs - lastAt) < interval) {
+          portalStatuses[scraper.id] = {
+            name: scraper.shortName,
+            tier: scraper.tier || 'MEDIUM',
+            status: 'SKIPPED_TIER_COOLDOWN',
+            count: pollState[scraper.id]?.lastCount || 0
+          };
+          return false;
+        }
+      }
+      return true;
     });
 
     const scraperFns = {
@@ -398,30 +811,80 @@ export class ApexPortalScraper {
       'scraper-nielit': (s) => this.scrapeNielit(s, { includeExpired }),
       'scraper-drdo': (s) => this.scrapeDrdo(s, { includeExpired }),
       'scraper-upsc': (s) => this.scrapeUpsc(s, { includeExpired }),
-      'scraper-certin': (s) => this.scrapeCertIn(s, { includeExpired })
+      'scraper-certin': (s) => this.scrapeCertIn(s, { includeExpired }),
+      'scraper-ncs': (s) => this.scrapeRssOrFeedPortal(s, { includeExpired })
     };
 
     await Promise.allSettled(activeScrapers.map(async (scraper) => {
       const startTime = Date.now();
+      const prevMeta = pollState[scraper.id] || { consecutiveZeroRuns: 0, seenLinks: [] };
       try {
         const fn = scraperFns[scraper.id];
-        const portalVacancies = fn ? await fn(scraper) : [];
+        const portalVacancies = fn
+          ? await fn(scraper)
+          : await this.scrapeGenericGovPortal(scraper.portalUrl, scraper.domain, {
+              includeExpired,
+              orgName: scraper.name,
+              sector: scraper.category,
+              timeoutMs: 6500,
+              allowPlaywright: scraper.tier === 'HIGH'
+            });
+
         results.push(...portalVacancies);
+
+        const prevSeenSet = new Set(prevMeta.seenLinks || []);
+        const currentLinks = portalVacancies.map(v => v.sourceUrl).filter(Boolean);
+        const newLinksCount = currentLinks.filter(u => !prevSeenSet.has(u)).length;
+        const nextZeroRuns = portalVacancies.length === 0 ? (prevMeta.consecutiveZeroRuns || 0) + 1 : 0;
+        const zeroRunAlert = nextZeroRuns >= 3;
+
+        if (zeroRunAlert) {
+          zeroRunAlerts.push({ portalId: scraper.id, name: scraper.shortName, consecutiveZeroRuns: nextZeroRuns });
+        }
+
+        pollState[scraper.id] = {
+          lastCheckedAt: new Date().toISOString(),
+          lastSuccessAt: portalVacancies.length > 0 ? new Date().toISOString() : (prevMeta.lastSuccessAt || null),
+          lastCount: portalVacancies.length,
+          consecutiveZeroRuns: nextZeroRuns,
+          seenLinks: [...new Set([...prevSeenSet, ...currentLinks])].slice(-120)
+        };
+
         portalStatuses[scraper.id] = {
           name: scraper.shortName,
+          tier: scraper.tier || 'MEDIUM',
           status: 'SUCCESS',
           count: portalVacancies.length,
+          newLinksCount,
+          consecutiveZeroRuns: nextZeroRuns,
+          zeroRunAlert,
           latencyMs: Date.now() - startTime
         };
       } catch (err) {
+        const nextZeroRuns = (prevMeta.consecutiveZeroRuns || 0) + 1;
+        const zeroRunAlert = nextZeroRuns >= 3;
+        if (zeroRunAlert) {
+          zeroRunAlerts.push({ portalId: scraper.id, name: scraper.shortName, consecutiveZeroRuns: nextZeroRuns, error: err.message });
+        }
+        pollState[scraper.id] = {
+          ...prevMeta,
+          lastCheckedAt: new Date().toISOString(),
+          consecutiveZeroRuns: nextZeroRuns,
+          lastError: err.message
+        };
         portalStatuses[scraper.id] = {
           name: scraper.shortName,
+          tier: scraper.tier || 'MEDIUM',
           status: 'ERROR',
           count: 0,
+          consecutiveZeroRuns: nextZeroRuns,
+          zeroRunAlert,
           error: err.message
         };
       }
     }));
+
+    savePortalPollState(pollState);
 
     // Custom user-added domains (in parallel)
     const predefinedDomains = new Set(MONITORED_APEX_SCRAPERS.map(s => s.domain));
@@ -478,6 +941,7 @@ export class ApexPortalScraper {
       count: uniqueVacancies.length,
       vacancies: uniqueVacancies,
       portalStatuses,
+      zeroRunAlerts,
       durationMs: Date.now() - t0
     };
   }
@@ -540,6 +1004,7 @@ export class ApexPortalScraper {
       domain,
       sourceCategory,
       sector: sector || (domain.endsWith('.gov.in') || domain.endsWith('.nic.in') ? 'Central Government' : 'Autonomous Govt Institution'),
+      employmentType: inferEmploymentType(`${cleanTitle} ${extractedSnippet}`),
       advertisementNumber: advertisementNumber || '',
       numberOfPosts: totalPosts || undefined,
       remuneration: payScale ? { amountText: payScale } : undefined,
@@ -1122,14 +1587,59 @@ export class ApexPortalScraper {
   }
 
   /**
-   * Universal Generic Government Portal Scraper
+   * RSS/XML Feed Reader for XML-based national portals (NCS)
+   */
+  static async scrapeRssOrFeedPortal(scraper, opts = {}) {
+    const res = await fetchGovPage(scraper.portalUrl, 7000);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const xml = await res.text();
+    const items = [];
+    const itemRegex = /<item>([\s\S]*?)<\/item>/gi;
+    let m;
+    while ((m = itemRegex.exec(xml)) !== null && items.length < 20) {
+      const block = m[1];
+      const title = decodeHtmlText((block.match(/<title><!\[CDATA\[(.*?)\]\]><\/title>/i) || block.match(/<title>(.*?)<\/title>/i) || [])[1] || '');
+      const link = ((block.match(/<link>(.*?)<\/link>/i) || [])[1] || '').trim();
+      const pub = ((block.match(/<pubDate>(.*?)<\/pubDate>/i) || [])[1] || '').trim();
+      const desc = decodeHtmlText((block.match(/<description><!\[CDATA\[(.*?)\]\]><\/description>/i) || block.match(/<description>(.*?)<\/description>/i) || [])[1] || '');
+      if (!title || isNonVacancyOrClosedNotice(title, link)) continue;
+      const dates = parseJobDates(title, desc, pub);
+      if (!opts.includeExpired && isVacancyDateExpired(dates)) continue;
+      items.push(this.buildVacancyRecord({
+        title,
+        organisation: scraper.name,
+        domain: scraper.domain,
+        sector: scraper.category,
+        advertisementNumber: extractAdvertisementNumber(`${title} ${desc}`),
+        sourceUrl: link || scraper.portalUrl,
+        evidenceUrl: scraper.portalUrl,
+        officialNoticePdfUrl: /\.pdf/i.test(link) ? link : '',
+        extractedSnippet: desc || title,
+        dates,
+        providerName: `Apex RSS (${scraper.shortName})`
+      }));
+    }
+    return items;
+  }
+
+  /**
+   * Universal Generic Government Portal Scraper (with Playwright SPA fallback)
    */
   static async scrapeGenericGovPortal(url, domain, opts = {}) {
-    const res = await fetchGovPage(url, 12000);
+    const res = await fetchGovPage(url, opts.timeoutMs || 9000);
     if (!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText}`);
-    const html = cleanHtmlBody(await res.text());
-    const orgName = domain.toUpperCase().replace(/\.(GOV|NIC|AC|ORG)\.IN$/, '');
-    return this.extractVacanciesFromHtml(html, url, orgName, domain, opts);
+    let rawHtml = await res.text();
+    if (opts.allowPlaywright !== false && isLikelySpaShell(rawHtml)) {
+      const pw = await fetchRenderedHtmlWithPlaywright(url, 12000);
+      if (pw.supported && pw.html) rawHtml = pw.html;
+    }
+    const html = cleanHtmlBody(rawHtml);
+    const orgName = opts.orgName || domain.toUpperCase().replace(/\.(GOV|NIC|AC|ORG)\.IN$/, '');
+    const extracted = this.extractVacanciesFromHtml(html, url, orgName, domain, opts);
+    if (opts.sector) {
+      extracted.forEach(item => { item.sector = opts.sector; });
+    }
+    return extracted;
   }
 
   // =========================================================================
@@ -1175,7 +1685,7 @@ export class ApexPortalScraper {
         const rowPlainText = decodeHtmlText(rowHtml);
         if (isNonVacancyOrClosedNotice(rowPlainText, baseUrl)) continue;
 
-        const isRecruitmentRelated = /(?:recruitment|advt|advertisement|vacancy|vacancies|post\b|scientist|engineer|analyst|officer|examiner|fellow|corrigendum|consultant|director|walk[\s\-]?in|apply)/i.test(rowPlainText);
+        const isRecruitmentRelated = /(?:recruitment|advt|advertisement|vacancy|vacancies|post\b|scientist|engineer|analyst|officer|examiner|fellow|jrf\b|srf\b|project\s*associate|empanelment|engagement|contractual|apprentice|deputation|corrigendum|consultant|director|walk[\s\-]?in|apply|भर्ती|रिक्ति|विज्ञापन|संविदा)/i.test(rowPlainText);
         if (!isRecruitmentRelated) continue;
 
         const linkMatch = rowHtml.match(/<a[^>]+href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/is);
@@ -1245,7 +1755,7 @@ export class ApexPortalScraper {
         const title = decodeHtmlText(notice.title);
         if (isNonVacancyOrClosedNotice(title, notice.url)) continue;
         // Require explicit job-post semantics so stray brochures/rules don't get included
-        if (!/\b(?:recruitment|vacancy|vacancies|advt|advertisement|project\s*engineer|scientist|scientific\s*officer|technical\s*officer|assistant\s*professor|engineer|analyst|consultant|trainee|walk[\s\-]?in)\b/i.test(title)) {
+        if (!/(?:recruitment|vacancy|vacancies|advt|advertisement|project\s*(?:engineer|associate)|scientist|scientific\s*officer|technical\s*officer|assistant\s*professor|engineer|analyst|consultant|trainee|apprentice|jrf\b|srf\b|fellow|empanelment|engagement|deputation|walk[\s\-]?in|भर्ती|रिक्ति|विज्ञापन|संविदा)/i.test(title)) {
           continue;
         }
 

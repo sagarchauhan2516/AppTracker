@@ -90,7 +90,9 @@ export class PageDiffEngine {
     const recruitmentKeywords = [
       'recruitment', 'advt', 'advertisement', 'vacancy', 'vacancies', 'post',
       'scientist', 'engineer', 'officer', 'corrigendum', 'extension', 'walk-in',
-      'contract', 'regular', 'selection', 'interview', 'cbt', '.pdf'
+      'contract', 'regular', 'selection', 'interview', 'cbt', '.pdf',
+      'empanelment', 'engagement', 'contractual', 'project associate', 'jrf', 'srf',
+      'fellow', 'apprentice', 'deputation', 'भर्ती', 'रिक्ति', 'विज्ञापन', 'संविदा'
     ];
 
     while ((match = linkRegex.exec(html)) !== null) {

@@ -92,6 +92,39 @@ export function renderSources(app) {
       });
     }
 
+    // Bind Report Missed Vacancy Diagnostic Button
+    const missedBtn = document.getElementById('btnReportMissedVacancy');
+    if (missedBtn && !missedBtn._isBound) {
+      missedBtn._isBound = true;
+      missedBtn.addEventListener('click', async () => {
+        const missedUrl = prompt('Paste the official recruitment page or PDF URL that was missed:');
+        if (!missedUrl || !missedUrl.trim()) return;
+        missedBtn.disabled = true;
+        try {
+          const res = await fetch('/api/report-missed-vacancy', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ url: missedUrl.trim() })
+          });
+          const data = await res.json();
+          if (data.success) {
+            showConfirmationBanner(
+              `Diagnostic: ${data.reasonCode}`,
+              data.explanation,
+              data.reasonCode === 'EXTRACTION_OK_READY_TO_ADD' ? 'success' : 'info',
+              6000
+            );
+          } else {
+            showConfirmationBanner('Report Failed', data.error || 'Could not inspect URL.', 'warning');
+          }
+        } catch (err) {
+          showConfirmationBanner('Network Error', err.message, 'error');
+        } finally {
+          missedBtn.disabled = false;
+        }
+      });
+    }
+
     // Bind individual Scrape buttons
     container.querySelectorAll('.btn-test-scrape-portal').forEach(btn => {
       btn.addEventListener('click', async () => {

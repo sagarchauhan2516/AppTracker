@@ -701,6 +701,11 @@ export function renderVacancyCard(app, vac, now) {
     const targetFocusBadge = vac.isTargetFocusMatch ? `<span class="meta-pill pill-focus"><i data-lucide="crosshair" class="icon-xs"></i> Target Focus</span>` : '';
     const corrigendumBadge = vac.isCorrigendum ? `<span class="meta-pill pill-warn">Corrigendum</span>` : '';
     const extensionBadge = vac.isExtension ? `<span class="meta-pill pill-focus">Date Extended</span>` : '';
+    const scamWarnings = vac.verification?.scamWarnings || [];
+    const scamRisk = vac.verification?.scamRisk || 'NONE';
+    const scamBadge = (scamRisk === 'HIGH' || scamRisk === 'MEDIUM')
+      ? `<span class="meta-pill pill-warn" title="${app.escapeHtml(scamWarnings.join(' | ') || 'Suspicious recruitment phrasing')}"><i data-lucide="shield-alert" class="icon-xs"></i> Caution</span>`
+      : '';
 
     const sublineParts = [];
     if (vac.advertisementNumber && !/not\s*stated|n\/a/i.test(vac.advertisementNumber)) {
@@ -726,6 +731,7 @@ export function renderVacancyCard(app, vac, now) {
           <div class="card-top">
             <span class="org-name">${app.escapeHtml(vac.organisation)}</span>
             <div class="card-badges">
+              ${scamBadge}
               ${targetFocusBadge}
               ${extensionBadge}
               ${corrigendumBadge}

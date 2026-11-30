@@ -18,6 +18,8 @@ data/ai-extract-cache.json
 data/gemini-models-cache.json
 data/notified-ledger.json
 data/expired_vacancies.json
+data/portal-poll-state.json
+data/missed-vacancies-log.json
 
 # Scratch / temporary files
 scratch/

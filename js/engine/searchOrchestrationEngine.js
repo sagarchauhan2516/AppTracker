@@ -11,7 +11,7 @@ import { storageService } from '../services/storageService.js';
 export class SearchOrchestrationEngine {
   constructor(options = {}) {
     this.storage = options.storage || storageService;
-    this.cacheTtlMs = options.cacheTtlMs !== undefined ? options.cacheTtlMs : 2 * 60 * 60 * 1000; // 2 hour cache
+    this.cacheTtlMs = options.cacheTtlMs !== undefined ? options.cacheTtlMs : 12 * 60 * 60 * 1000; // 12-hour cache to protect free Brave quota
     this.circuitBreakerThreshold = options.circuitBreakerThreshold || 3; // Trip after 3 consecutive errors
     this.circuitCooldownMs = options.circuitCooldownMs || 15 * 60 * 1000; // 15 mins cooldown
     this.activeBatchProviderId = null;

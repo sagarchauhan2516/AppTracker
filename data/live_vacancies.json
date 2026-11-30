@@ -46,58 +46,6 @@
     "isTestData": false
   },
   {
-    "id": "vac-scraped-Y3Npci5yZXMuaW46Um",
-    "title": "Recruitment for the posts of Security Officer, Security Assistant/Watch & Ward Assistant, Junior Hindi Translator, Driver and MTS [Last Date: 21st December 2026]",
-    "organisation": "Council of Scientific and Industrial Research (CSIR)",
-    "domain": "csir.res.in",
-    "sourceCategory": "OFFICIAL_EMPLOYER",
-    "sector": "Autonomous Govt Institution",
-    "advertisementNumber": "",
-    "sourceUrl": "https://www.csir.res.in/sites/default/files/2026-11/combined_advt.pdf",
-    "evidenceUrl": "https://www.csir.res.in/en/career-opportunities/recruitment",
-    "officialNoticePdfUrl": "https://www.csir.res.in/sites/default/files/2026-11/combined_advt.pdf",
-    "extractedSnippet": "2 Recruitment for the posts of Security Officer, Security Assistant/Watch & Ward Assistant, Junior Hindi Translator, Driver and MTS [Last Date: 21st December 2026] R&A/02/2026 21-12-2026 Details combined_advt.pdf (832.39 KB)",
-    "dates": {
-      "publishedAt": "2026-11-30",
-      "closingDate": "2026-12-21"
-    },
-    "qualifications": [
-      "B.E. / B.Tech in Computer Engineering / Information Technology / ECE"
-    ],
-    "verification": {
-      "status": "OFFICIALLY_VERIFIED",
-      "sourceDomain": "csir.res.in",
-      "officialNoticePdfUrl": "https://www.csir.res.in/sites/default/files/2026-11/combined_advt.pdf",
-      "applicationUrl": "https://www.csir.res.in/sites/default/files/2026-11/combined_advt.pdf",
-      "evidenceUrl": "https://www.csir.res.in/en/career-opportunities/recruitment",
-      "confidenceScore": 100,
-      "verifiedAt": "2026-11-30T10:03:41.315Z",
-      "confirmedFacts": [
-        "ORIGINAL_APEX_PORTAL",
-        "OFFICIAL_CIRCULAR_CONFIRMED",
-        "OFFICIAL_GOV_DOMAIN"
-      ]
-    },
-    "provenance": {
-      "providerId": "prov-apex-scraper",
-      "providerName": "Apex Web Scraper (Council of Scientific and Industrial Research (CSIR))",
-      "scrapedFrom": "https://www.csir.res.in/en/career-opportunities/recruitment",
-      "discoveredAt": "2026-11-30T10:03:41.315Z"
-    },
-    "isLiveDiscovered": true,
-    "isTestData": false,
-    "versionHistory": [
-      {
-        "updatedAt": "2026-11-30T10:03:46.062Z",
-        "corrigendumTitle": "Corrigendum for Recruitment for the posts of Security Officer, Security Assistant/Watch & Ward Assistant, Junior Hindi Translator, Driver and MTS [Last Date: 21st December 2026]",
-        "corrigendumUrl": "https://www.csir.res.in/sites/default/files/2026-11/corrigendum_advt.pdf",
-        "previousClosingDate": "2026-12-21",
-        "newClosingDate": "2026-12-21"
-      }
-    ],
-    "isCorrigendum": true
-  },
-  {
     "id": "vac-scraped-Y3Npci5yZXMuaW46RW",
     "title": "Engagement of Project personnel through 'Walk in interview' under the Project CSIR Jigyasa: Bridging scientists and school students for R&D Outreach and Innovation” (HCP002601) at CSIR-HRDG, New Delhi (Walk in Interview on 30/11/2026)",
     "organisation": "Council of Scientific and Industrial Research (CSIR)",
@@ -123,7 +71,7 @@
       "applicationUrl": "https://www.csir.res.in/sites/default/files/2026-11/jigyasa_proj_staff_advt_eng.pdf",
       "evidenceUrl": "https://www.csir.res.in/en/career-opportunities/recruitment",
       "confidenceScore": 100,
-      "verifiedAt": "2026-11-30T10:03:41.316Z",
+      "verifiedAt": "2026-11-30T10:40:54.255Z",
       "confirmedFacts": [
         "ORIGINAL_APEX_PORTAL",
         "OFFICIAL_CIRCULAR_CONFIRMED",
@@ -134,10 +82,11 @@
       "providerId": "prov-apex-scraper",
       "providerName": "Apex Web Scraper (Council of Scientific and Industrial Research (CSIR))",
       "scrapedFrom": "https://www.csir.res.in/en/career-opportunities/recruitment",
-      "discoveredAt": "2026-11-30T10:03:41.316Z"
+      "discoveredAt": "2026-11-30T10:40:54.255Z"
     },
     "isLiveDiscovered": true,
-    "isTestData": false
+    "isTestData": false,
+    "employmentType": "Contractual"
   },
   {
     "id": "vac-scraped-Y3Npci5yZXMuaW46QW",
@@ -165,7 +114,7 @@
       "applicationUrl": "https://www.csir.res.in/sites/default/files/2026-09/advert_director_csir-ncl_eng.pdf",
       "evidenceUrl": "https://www.csir.res.in/en/career-opportunities/recruitment",
       "confidenceScore": 100,
-      "verifiedAt": "2026-11-30T10:03:41.318Z",
+      "verifiedAt": "2026-11-30T10:40:54.256Z",
       "confirmedFacts": [
         "ORIGINAL_APEX_PORTAL",
         "OFFICIAL_CIRCULAR_CONFIRMED",
@@ -176,62 +125,11 @@
       "providerId": "prov-apex-scraper",
       "providerName": "Apex Web Scraper (Council of Scientific and Industrial Research (CSIR))",
       "scrapedFrom": "https://www.csir.res.in/en/career-opportunities/recruitment",
-      "discoveredAt": "2026-11-30T10:03:41.318Z"
-    },
-    "isLiveDiscovered": true,
-    "isTestData": false
-  },
-  {
-    "id": "vac-scraped-cmJpLm9yZy5pbjpFbm",
-    "title": "Engagement of Part-Time Medical Consultants (MC) on Contractual Basis with Fixed Hourly Remuneration at Reserve Bank of India, New Delhi",
-    "organisation": "Reserve Bank of India (RBI)",
-    "domain": "rbi.org.in",
-    "sourceCategory": "RECRUITMENT_BOARD",
-    "sector": "Central Recruitment Board",
-    "advertisementNumber": "",
-    "sourceUrl": "https://opportunities.rbi.org.in/scripts/bs_viewcontent.aspx?Id=5199",
-    "evidenceUrl": "https://opportunities.rbi.org.in/scripts/vacancies.aspx",
-    "officialNoticePdfUrl": "",
-    "extractedSnippet": "Engagement of Part-Time Medical Consultants (MC) on Contractual Basis with Fixed Hourly Remuneration at Reserve Bank of India, New Delhi",
-    "dates": {
-      "publishedAt": "2026-11-02",
-      "closingDate": ""
-    },
-    "qualifications": [
-      "Relevant Technical / Graduate Degree as per Official Notification"
-    ],
-    "verification": {
-      "status": "OFFICIALLY_VERIFIED",
-      "sourceDomain": "rbi.org.in",
-      "officialNoticePdfUrl": "",
-      "applicationUrl": "https://opportunities.rbi.org.in/scripts/bs_viewcontent.aspx?Id=5199",
-      "evidenceUrl": "https://opportunities.rbi.org.in/scripts/vacancies.aspx",
-      "confidenceScore": 100,
-      "verifiedAt": "2026-11-30T10:03:41.436Z",
-      "confirmedFacts": [
-        "ORIGINAL_APEX_PORTAL",
-        "OFFICIAL_CIRCULAR_CONFIRMED",
-        "OFFICIAL_GOV_DOMAIN"
-      ]
-    },
-    "provenance": {
-      "providerId": "prov-apex-scraper",
-      "providerName": "Official Apex Web Scraper (RBI)",
-      "scrapedFrom": "https://opportunities.rbi.org.in/scripts/vacancies.aspx",
-      "discoveredAt": "2026-11-30T10:03:41.436Z"
+      "discoveredAt": "2026-11-30T10:40:54.257Z"
     },
     "isLiveDiscovered": true,
     "isTestData": false,
-    "versionHistory": [
-      {
-        "updatedAt": "2026-11-30T10:03:46.063Z",
-        "corrigendumTitle": "Extension of last date for submission of Application - Engagement of Part-time Bank’s Medical Consultant on Contract Basis with Fixed Hourly Remuneration at Reserve Bank of India, Itanagar",
-        "corrigendumUrl": "https://opportunities.rbi.org.in/scripts/bs_viewcontent.aspx?Id=5194",
-        "previousClosingDate": null,
-        "newClosingDate": null
-      }
-    ],
-    "isCorrigendum": true
+    "employmentType": "Permanent / Regular"
   },
   {
     "id": "vac-scraped-cmFjLmdvdi5pbjpSZX",
@@ -259,7 +157,7 @@
       "applicationUrl": "https://rac.gov.in/download/GATEpublicNotice2027.pdf",
       "evidenceUrl": "https://rac.gov.in",
       "confidenceScore": 100,
-      "verifiedAt": "2026-11-30T10:03:42.650Z",
+      "verifiedAt": "2026-11-30T10:40:59.235Z",
       "confirmedFacts": [
         "ORIGINAL_APEX_PORTAL",
         "OFFICIAL_CIRCULAR_CONFIRMED",
@@ -270,10 +168,11 @@
       "providerId": "prov-apex-scraper",
       "providerName": "Apex Web Scraper (Defence Research and Development Organisation (DRDO RAC))",
       "scrapedFrom": "https://rac.gov.in",
-      "discoveredAt": "2026-11-30T10:03:42.650Z"
+      "discoveredAt": "2026-11-30T10:40:59.235Z"
     },
     "isLiveDiscovered": true,
-    "isTestData": false
+    "isTestData": false,
+    "employmentType": "Permanent / Regular"
   },
   {
     "id": "vac-scraped-dXBzYy5nb3YuaW46QW",
@@ -301,7 +200,7 @@
       "applicationUrl": "https://upsconline.nic.in/",
       "evidenceUrl": "https://upsc.gov.in/advertisements/",
       "confidenceScore": 100,
-      "verifiedAt": "2026-11-30T10:03:42.692Z",
+      "verifiedAt": "2026-11-30T10:40:59.189Z",
       "confirmedFacts": [
         "ORIGINAL_APEX_PORTAL",
         "OFFICIAL_CIRCULAR_CONFIRMED",
@@ -312,10 +211,11 @@
       "providerId": "prov-apex-scraper",
       "providerName": "Apex Web Scraper (Union Public Service Commission (UPSC))",
       "scrapedFrom": "https://upsc.gov.in/advertisements/",
-      "discoveredAt": "2026-11-30T10:03:42.692Z"
+      "discoveredAt": "2026-11-30T10:40:59.189Z"
     },
     "isLiveDiscovered": true,
-    "isTestData": false
+    "isTestData": false,
+    "employmentType": "Permanent / Regular"
   },
   {
     "id": "pgcil-cG93ZXJncmlkLmluOl",
@@ -343,7 +243,7 @@
       "applicationUrl": "https://www.powergrid.in/job-opportunities",
       "evidenceUrl": "https://www.powergrid.in/job-opportunities",
       "confidenceScore": 100,
-      "verifiedAt": "2026-11-30T10:03:41.677Z",
+      "verifiedAt": "2026-11-30T10:40:54.591Z",
       "confirmedFacts": [
         "ORIGINAL_APEX_PORTAL",
         "OFFICIAL_CIRCULAR_CONFIRMED",
@@ -354,10 +254,11 @@
       "providerId": "prov-apex-scraper",
       "providerName": "Official Apex Web Scraper (POWERGRID)",
       "scrapedFrom": "https://www.powergrid.in/job-opportunities",
-      "discoveredAt": "2026-11-30T10:03:41.677Z"
+      "discoveredAt": "2026-11-30T10:40:54.591Z"
     },
     "isLiveDiscovered": true,
-    "isTestData": false
+    "isTestData": false,
+    "employmentType": "Apprentice / Trainee"
   },
   {
     "id": "nfsu-bmZzdS5hYy5pbjpSZW",
@@ -389,7 +290,7 @@
       "applicationUrl": "https://forms.gle/ooFALsPhmVrt3VK18",
       "evidenceUrl": "https://nfsu.ac.in/Contractual_Recruitment",
       "confidenceScore": 100,
-      "verifiedAt": "2026-11-30T10:03:42.379Z",
+      "verifiedAt": "2026-11-30T10:40:54.400Z",
       "confirmedFacts": [
         "ORIGINAL_APEX_PORTAL",
         "OFFICIAL_CIRCULAR_CONFIRMED",
@@ -400,10 +301,11 @@
       "providerId": "prov-apex-scraper",
       "providerName": "Official Apex Web Scraper (NFSU Career Portal)",
       "scrapedFrom": "https://nfsu.ac.in/Contractual_Recruitment",
-      "discoveredAt": "2026-11-30T10:03:42.379Z"
+      "discoveredAt": "2026-11-30T10:40:54.400Z"
     },
     "isLiveDiscovered": true,
-    "isTestData": false
+    "isTestData": false,
+    "employmentType": "Contractual"
   },
   {
     "id": "nfsu-bmZzdS5hYy5pbjpFbm",
@@ -435,7 +337,7 @@
       "applicationUrl": "https://beta.nfsu.ac.in/data/pdfs/Contarctual_Recruitment/20261120141454.pdf",
       "evidenceUrl": "https://nfsu.ac.in/Contractual_Recruitment",
       "confidenceScore": 100,
-      "verifiedAt": "2026-11-30T10:03:42.380Z",
+      "verifiedAt": "2026-11-30T10:40:54.400Z",
       "confirmedFacts": [
         "ORIGINAL_APEX_PORTAL",
         "OFFICIAL_CIRCULAR_CONFIRMED",
@@ -446,10 +348,11 @@
       "providerId": "prov-apex-scraper",
       "providerName": "Official Apex Web Scraper (NFSU Career Portal)",
       "scrapedFrom": "https://nfsu.ac.in/Contractual_Recruitment",
-      "discoveredAt": "2026-11-30T10:03:42.380Z"
+      "discoveredAt": "2026-11-30T10:40:54.401Z"
     },
     "isLiveDiscovered": true,
-    "isTestData": false
+    "isTestData": false,
+    "employmentType": "Contractual"
   },
   {
     "id": "nfsu-bmZzdS5hYy5pbjpXYW",
@@ -481,7 +384,7 @@
       "applicationUrl": "https://forms.gle/53LozQnQhxrsU1Un9",
       "evidenceUrl": "https://nfsu.ac.in/Contractual_Recruitment",
       "confidenceScore": 100,
-      "verifiedAt": "2026-11-30T10:03:42.380Z",
+      "verifiedAt": "2026-11-30T10:40:54.402Z",
       "confirmedFacts": [
         "ORIGINAL_APEX_PORTAL",
         "OFFICIAL_CIRCULAR_CONFIRMED",
@@ -492,10 +395,11 @@
       "providerId": "prov-apex-scraper",
       "providerName": "Official Apex Web Scraper (NFSU Career Portal)",
       "scrapedFrom": "https://nfsu.ac.in/Contractual_Recruitment",
-      "discoveredAt": "2026-11-30T10:03:42.380Z"
+      "discoveredAt": "2026-11-30T10:40:54.402Z"
     },
     "isLiveDiscovered": true,
-    "isTestData": false
+    "isTestData": false,
+    "employmentType": "Contractual"
   },
   {
     "id": "nfsu-bmZzdS5hYy5pbjpSb2",
@@ -528,7 +432,7 @@
       "applicationUrl": "https://nfsurec.samarth.edu.in/",
       "evidenceUrl": "https://nfsu.ac.in/Regular_Recruitment",
       "confidenceScore": 100,
-      "verifiedAt": "2026-11-30T10:03:43.033Z",
+      "verifiedAt": "2026-11-30T10:40:54.829Z",
       "confirmedFacts": [
         "ORIGINAL_APEX_PORTAL",
         "OFFICIAL_CIRCULAR_CONFIRMED",
@@ -539,10 +443,11 @@
       "providerId": "prov-apex-scraper",
       "providerName": "Official Apex Web Scraper (NFSU Career Portal)",
       "scrapedFrom": "https://nfsu.ac.in/Regular_Recruitment",
-      "discoveredAt": "2026-11-30T10:03:43.033Z"
+      "discoveredAt": "2026-11-30T10:40:54.829Z"
     },
     "isLiveDiscovered": true,
-    "isTestData": false
+    "isTestData": false,
+    "employmentType": "Permanent / Regular"
   },
   {
     "id": "bel-YmVsLWluZGlhLmluOl",
@@ -551,7 +456,7 @@
     "domain": "bel-india.in",
     "sourceCategory": "OFFICIAL_EMPLOYER",
     "sector": "Public Sector Undertaking (PSU)",
-    "advertisementNumber": "HRD/GAD/02",
+    "advertisementNumber": "",
     "sourceUrl": "https://bel-india.in/wp-content/uploads/2026/11/Graduate-Adv.pdf",
     "evidenceUrl": "https://bel-india.in/job-notifications/",
     "officialNoticePdfUrl": "https://bel-india.in/wp-content/uploads/2026/11/Graduate-Adv.pdf",
@@ -570,7 +475,7 @@
       "applicationUrl": "https://bel-india.in/wp-content/uploads/2026/11/Graduate-Adv.pdf",
       "evidenceUrl": "https://bel-india.in/job-notifications/",
       "confidenceScore": 100,
-      "verifiedAt": "2026-11-30T10:03:43.426Z",
+      "verifiedAt": "2026-11-30T10:40:59.331Z",
       "confirmedFacts": [
         "ORIGINAL_APEX_PORTAL",
         "OFFICIAL_CIRCULAR_CONFIRMED",
@@ -581,10 +486,11 @@
       "providerId": "prov-apex-scraper",
       "providerName": "Official Apex Web Scraper (BEL Recruitment)",
       "scrapedFrom": "https://bel-india.in/job-notifications/",
-      "discoveredAt": "2026-11-30T10:03:43.426Z"
+      "discoveredAt": "2026-11-30T10:40:59.331Z"
     },
     "isLiveDiscovered": true,
-    "isTestData": false
+    "isTestData": false,
+    "employmentType": "Permanent / Regular"
   },
   {
     "id": "bel-YmVsLWluZGlhLmluOk",
@@ -593,13 +499,13 @@
     "domain": "bel-india.in",
     "sourceCategory": "OFFICIAL_EMPLOYER",
     "sector": "Public Sector Undertaking (PSU)",
-    "advertisementNumber": "BEL/MC/02/2026-27",
+    "advertisementNumber": "",
     "sourceUrl": "https://bel-india.in/wp-content/uploads/2026/11/MIT-Advertisement-2026-271.pdf",
     "evidenceUrl": "https://bel-india.in/job-notifications/",
     "officialNoticePdfUrl": "https://bel-india.in/wp-content/uploads/2026/11/MIT-Advertisement-2026-271.pdf",
     "extractedSnippet": "Engagement of Management Industrial Trainees - Machilipatnam Unit Advertisements Detailed advertisement - [pdf, 77.36 KB] Application form - [pdf, 103.91 KB] Location: Machilipatnam Unit Last Date to Apply: 08-12-2026",
     "dates": {
-      "publishedAt": "2026-11-01",
+      "publishedAt": "2026-11-30",
       "closingDate": "2026-12-08"
     },
     "qualifications": [
@@ -612,7 +518,7 @@
       "applicationUrl": "https://bel-india.in/wp-content/uploads/2026/11/MIT-Advertisement-2026-271.pdf",
       "evidenceUrl": "https://bel-india.in/job-notifications/",
       "confidenceScore": 100,
-      "verifiedAt": "2026-11-30T10:03:42.988Z",
+      "verifiedAt": "2026-11-30T10:40:59.323Z",
       "confirmedFacts": [
         "ORIGINAL_APEX_PORTAL",
         "OFFICIAL_CIRCULAR_CONFIRMED",
@@ -623,10 +529,11 @@
       "providerId": "prov-apex-scraper",
       "providerName": "Official Apex Web Scraper (BEL Recruitment)",
       "scrapedFrom": "https://bel-india.in/job-notifications/",
-      "discoveredAt": "2026-11-30T10:03:42.988Z"
+      "discoveredAt": "2026-11-30T10:40:59.323Z"
     },
     "isLiveDiscovered": true,
-    "isTestData": false
+    "isTestData": false,
+    "employmentType": "Empanelment / Consultant"
   },
   {
     "id": "cdac-html-Y2RhYy5pbjpDLURBQy",
@@ -654,7 +561,7 @@
       "applicationUrl": "https://careers.cdac.in",
       "evidenceUrl": "https://www.cdac.in/index.aspx?id=current_jobs",
       "confidenceScore": 100,
-      "verifiedAt": "2026-11-30T10:03:45.403Z",
+      "verifiedAt": "2026-11-30T10:41:00.406Z",
       "confirmedFacts": [
         "ORIGINAL_APEX_PORTAL",
         "OFFICIAL_CIRCULAR_CONFIRMED",
@@ -665,10 +572,11 @@
       "providerId": "prov-apex-scraper",
       "providerName": "Official Apex Web Scraper (C-DAC Portal)",
       "scrapedFrom": "https://www.cdac.in/index.aspx?id=current_jobs",
-      "discoveredAt": "2026-11-30T10:03:45.404Z"
+      "discoveredAt": "2026-11-30T10:41:00.406Z"
     },
     "isLiveDiscovered": true,
-    "isTestData": false
+    "isTestData": false,
+    "employmentType": "Contractual"
   },
   {
     "id": "cdac-html-Y2RhYy5pbjpBcHBsaW",
@@ -697,7 +605,7 @@
       "applicationUrl": "https://www.cdac.in/index.aspx?id=job_corp_ADS_2020",
       "evidenceUrl": "https://www.cdac.in/index.aspx?id=current_jobs",
       "confidenceScore": 100,
-      "verifiedAt": "2026-11-30T10:03:46.049Z",
+      "verifiedAt": "2026-11-30T10:41:01.112Z",
       "confirmedFacts": [
         "ORIGINAL_APEX_PORTAL",
         "OFFICIAL_CIRCULAR_CONFIRMED",
@@ -708,9 +616,245 @@
       "providerId": "prov-apex-scraper",
       "providerName": "Official Apex Web Scraper (C-DAC Portal)",
       "scrapedFrom": "https://www.cdac.in/index.aspx?id=current_jobs",
-      "discoveredAt": "2026-11-30T10:03:46.049Z"
+      "discoveredAt": "2026-11-30T10:41:01.112Z"
+    },
+    "isLiveDiscovered": true,
+    "isTestData": false,
+    "employmentType": "Empanelment / Consultant"
+  },
+  {
+    "id": "vac-scraped-Y2JpLmdvdi5pbjpSZW",
+    "title": "Recruitment Rules",
+    "organisation": "Central Bureau of Investigation (CBI)",
+    "domain": "cbi.gov.in",
+    "sourceCategory": "OFFICIAL_EMPLOYER",
+    "sector": "Central Investigation Agency",
+    "employmentType": "Permanent / Regular",
+    "advertisementNumber": "",
+    "sourceUrl": "https://cbi.gov.in/vacancy-list/NA==",
+    "evidenceUrl": "https://cbi.gov.in/vacancies",
+    "officialNoticePdfUrl": "",
+    "extractedSnippet": "1 Category: Recruitment Rules",
+    "dates": {
+      "publishedAt": "2026-11-30",
+      "closingDate": ""
+    },
+    "qualifications": [
+      "Relevant Technical / Graduate Degree as per Official Notification"
+    ],
+    "verification": {
+      "status": "OFFICIALLY_VERIFIED",
+      "sourceDomain": "cbi.gov.in",
+      "officialNoticePdfUrl": "",
+      "applicationUrl": "https://cbi.gov.in/vacancy-list/NA==",
+      "evidenceUrl": "https://cbi.gov.in/vacancies",
+      "confidenceScore": 100,
+      "verifiedAt": "2026-11-30T10:40:54.596Z",
+      "confirmedFacts": [
+        "ORIGINAL_APEX_PORTAL",
+        "OFFICIAL_CIRCULAR_CONFIRMED",
+        "OFFICIAL_GOV_DOMAIN"
+      ]
+    },
+    "provenance": {
+      "providerId": "prov-apex-scraper",
+      "providerName": "Apex Web Scraper (Central Bureau of Investigation (CBI))",
+      "scrapedFrom": "https://cbi.gov.in/vacancies",
+      "discoveredAt": "2026-11-30T10:40:54.596Z"
     },
     "isLiveDiscovered": true,
     "isTestData": false
+  },
+  {
+    "id": "vac-scraped-Y2JpLmdvdi5pbjpBZH",
+    "title": "Advertisements for post in CBI",
+    "organisation": "Central Bureau of Investigation (CBI)",
+    "domain": "cbi.gov.in",
+    "sourceCategory": "OFFICIAL_EMPLOYER",
+    "sector": "Central Investigation Agency",
+    "employmentType": "Permanent / Regular",
+    "advertisementNumber": "",
+    "sourceUrl": "https://cbi.gov.in/vacancy-list/MQ==",
+    "evidenceUrl": "https://cbi.gov.in/vacancies",
+    "officialNoticePdfUrl": "",
+    "extractedSnippet": "2 Category: Advertisements for post in CBI",
+    "dates": {
+      "publishedAt": "2026-11-30",
+      "closingDate": ""
+    },
+    "qualifications": [
+      "Relevant Technical / Graduate Degree as per Official Notification"
+    ],
+    "verification": {
+      "status": "OFFICIALLY_VERIFIED",
+      "sourceDomain": "cbi.gov.in",
+      "officialNoticePdfUrl": "",
+      "applicationUrl": "https://cbi.gov.in/vacancy-list/MQ==",
+      "evidenceUrl": "https://cbi.gov.in/vacancies",
+      "confidenceScore": 100,
+      "verifiedAt": "2026-11-30T10:40:54.596Z",
+      "confirmedFacts": [
+        "ORIGINAL_APEX_PORTAL",
+        "OFFICIAL_CIRCULAR_CONFIRMED",
+        "OFFICIAL_GOV_DOMAIN"
+      ]
+    },
+    "provenance": {
+      "providerId": "prov-apex-scraper",
+      "providerName": "Apex Web Scraper (Central Bureau of Investigation (CBI))",
+      "scrapedFrom": "https://cbi.gov.in/vacancies",
+      "discoveredAt": "2026-11-30T10:40:54.596Z"
+    },
+    "isLiveDiscovered": true,
+    "isTestData": false
+  },
+  {
+    "id": "vac-scraped-c3NjLmdvdi5pbjpUZW",
+    "title": "Tentative Vacancy",
+    "organisation": "Staff Selection Commission (SSC)",
+    "domain": "ssc.gov.in",
+    "sourceCategory": "OFFICIAL_EMPLOYER",
+    "sector": "Central Recruitment Board",
+    "employmentType": "Permanent / Regular",
+    "advertisementNumber": "",
+    "sourceUrl": "https://ssc.gov.in/for-candidates/tentative-vacancy",
+    "evidenceUrl": "https://ssc.gov.in/portal/notices",
+    "officialNoticePdfUrl": "",
+    "extractedSnippet": "Official notice from Staff Selection Commission (SSC): Tentative Vacancy",
+    "dates": {
+      "publishedAt": "2026-11-30",
+      "closingDate": ""
+    },
+    "qualifications": [
+      "Relevant Technical / Graduate Degree as per Official Notification"
+    ],
+    "verification": {
+      "status": "OFFICIALLY_VERIFIED",
+      "sourceDomain": "ssc.gov.in",
+      "officialNoticePdfUrl": "",
+      "applicationUrl": "https://ssc.gov.in/for-candidates/tentative-vacancy",
+      "evidenceUrl": "https://ssc.gov.in/portal/notices",
+      "confidenceScore": 100,
+      "verifiedAt": "2026-11-30T10:40:58.399Z",
+      "confirmedFacts": [
+        "ORIGINAL_APEX_PORTAL",
+        "OFFICIAL_CIRCULAR_CONFIRMED",
+        "OFFICIAL_GOV_DOMAIN"
+      ]
+    },
+    "provenance": {
+      "providerId": "prov-apex-scraper",
+      "providerName": "Apex Web Scraper (Staff Selection Commission (SSC))",
+      "scrapedFrom": "https://ssc.gov.in/portal/notices",
+      "discoveredAt": "2026-11-30T10:40:58.399Z"
+    },
+    "isLiveDiscovered": true,
+    "isTestData": false
+  },
+  {
+    "id": "vac-scraped-Y3Npci5yZXMuaW46Um",
+    "title": "Recruitment for the posts of Security Officer, Security Assistant/Watch & Ward Assistant, Junior Hindi Translator, Driver and MTS [Last Date: 21st December 2026]",
+    "organisation": "Council of Scientific and Industrial Research (CSIR)",
+    "domain": "csir.res.in",
+    "sourceCategory": "OFFICIAL_EMPLOYER",
+    "sector": "Autonomous Govt Institution",
+    "advertisementNumber": "",
+    "sourceUrl": "https://www.csir.res.in/sites/default/files/2026-11/combined_advt.pdf",
+    "evidenceUrl": "https://www.csir.res.in/en/career-opportunities/recruitment",
+    "officialNoticePdfUrl": "https://www.csir.res.in/sites/default/files/2026-11/combined_advt.pdf",
+    "extractedSnippet": "2 Recruitment for the posts of Security Officer, Security Assistant/Watch & Ward Assistant, Junior Hindi Translator, Driver and MTS [Last Date: 21st December 2026] R&A/02/2026 21-12-2026 Details combined_advt.pdf (832.39 KB)",
+    "dates": {
+      "publishedAt": "2026-11-30",
+      "closingDate": "2026-12-21"
+    },
+    "qualifications": [
+      "B.E. / B.Tech in Computer Engineering / Information Technology / ECE"
+    ],
+    "verification": {
+      "status": "OFFICIALLY_VERIFIED",
+      "sourceDomain": "csir.res.in",
+      "officialNoticePdfUrl": "https://www.csir.res.in/sites/default/files/2026-11/combined_advt.pdf",
+      "applicationUrl": "https://www.csir.res.in/sites/default/files/2026-11/combined_advt.pdf",
+      "evidenceUrl": "https://www.csir.res.in/en/career-opportunities/recruitment",
+      "confidenceScore": 100,
+      "verifiedAt": "2026-11-30T10:40:54.254Z",
+      "confirmedFacts": [
+        "ORIGINAL_APEX_PORTAL",
+        "OFFICIAL_CIRCULAR_CONFIRMED",
+        "OFFICIAL_GOV_DOMAIN"
+      ]
+    },
+    "provenance": {
+      "providerId": "prov-apex-scraper",
+      "providerName": "Apex Web Scraper (Council of Scientific and Industrial Research (CSIR))",
+      "scrapedFrom": "https://www.csir.res.in/en/career-opportunities/recruitment",
+      "discoveredAt": "2026-11-30T10:40:54.254Z"
+    },
+    "isLiveDiscovered": true,
+    "isTestData": false,
+    "versionHistory": [
+      {
+        "updatedAt": "2026-11-30T10:03:46.062Z",
+        "corrigendumTitle": "Corrigendum for Recruitment for the posts of Security Officer, Security Assistant/Watch & Ward Assistant, Junior Hindi Translator, Driver and MTS [Last Date: 21st December 2026]",
+        "corrigendumUrl": "https://www.csir.res.in/sites/default/files/2026-11/corrigendum_advt.pdf",
+        "previousClosingDate": "2026-12-21",
+        "newClosingDate": "2026-12-21"
+      }
+    ],
+    "isCorrigendum": true,
+    "employmentType": "Permanent / Regular"
+  },
+  {
+    "id": "vac-scraped-cmJpLm9yZy5pbjpFbm",
+    "title": "Engagement of Part-Time Medical Consultants (MC) on Contractual Basis with Fixed Hourly Remuneration at Reserve Bank of India, New Delhi",
+    "organisation": "Reserve Bank of India (RBI)",
+    "domain": "rbi.org.in",
+    "sourceCategory": "RECRUITMENT_BOARD",
+    "sector": "Central Recruitment Board",
+    "advertisementNumber": "",
+    "sourceUrl": "https://opportunities.rbi.org.in/scripts/bs_viewcontent.aspx?Id=5199",
+    "evidenceUrl": "https://opportunities.rbi.org.in/scripts/vacancies.aspx",
+    "officialNoticePdfUrl": "",
+    "extractedSnippet": "Engagement of Part-Time Medical Consultants (MC) on Contractual Basis with Fixed Hourly Remuneration at Reserve Bank of India, New Delhi",
+    "dates": {
+      "publishedAt": "2026-11-02",
+      "closingDate": ""
+    },
+    "qualifications": [
+      "Relevant Technical / Graduate Degree as per Official Notification"
+    ],
+    "verification": {
+      "status": "OFFICIALLY_VERIFIED",
+      "sourceDomain": "rbi.org.in",
+      "officialNoticePdfUrl": "",
+      "applicationUrl": "https://opportunities.rbi.org.in/scripts/bs_viewcontent.aspx?Id=5199",
+      "evidenceUrl": "https://opportunities.rbi.org.in/scripts/vacancies.aspx",
+      "confidenceScore": 100,
+      "verifiedAt": "2026-11-30T10:40:54.263Z",
+      "confirmedFacts": [
+        "ORIGINAL_APEX_PORTAL",
+        "OFFICIAL_CIRCULAR_CONFIRMED",
+        "OFFICIAL_GOV_DOMAIN"
+      ]
+    },
+    "provenance": {
+      "providerId": "prov-apex-scraper",
+      "providerName": "Official Apex Web Scraper (RBI)",
+      "scrapedFrom": "https://opportunities.rbi.org.in/scripts/vacancies.aspx",
+      "discoveredAt": "2026-11-30T10:40:54.263Z"
+    },
+    "isLiveDiscovered": true,
+    "isTestData": false,
+    "versionHistory": [
+      {
+        "updatedAt": "2026-11-30T10:03:46.063Z",
+        "corrigendumTitle": "Extension of last date for submission of Application - Engagement of Part-time Bank’s Medical Consultant on Contract Basis with Fixed Hourly Remuneration at Reserve Bank of India, Itanagar",
+        "corrigendumUrl": "https://opportunities.rbi.org.in/scripts/bs_viewcontent.aspx?Id=5194",
+        "previousClosingDate": null,
+        "newClosingDate": null
+      }
+    ],
+    "isCorrigendum": true,
+    "employmentType": "Contractual"
   }
 ]

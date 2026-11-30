@@ -266,4 +266,61 @@ export class GovernmentPdfParser {
 
     return { type: 'UNSPECIFIED', amountText: '' };
   }
+
+  /**
+   * Splits multi-post recruitment circulars (e.g., UPSC/CSIR/FSL notices listing 2-30 roles)
+   * into independent structured post entries so per-post eligibility runs accurately.
+   */
+  static splitMultiPostNotification(rawText, baseMeta = {}) {
+    if (!rawText || typeof rawText !== 'string') return [];
+    const lines = rawText.replace(/\r\n/g, '\n').split('\n').map(l => l.trim()).filter(Boolean);
+    const posts = [];
+
+    // Match numbered headings or Post Code sections like "1. Senior Scientific Officer (Cyber)" or "Post Code: PE-01 - Project Engineer"
+    const postBoundaryRe = /^(?:(?:\(?(\d{1,2})\)?[\.\)]\s+)(?:Name\s+of\s+(?:the\s+)?Post\s*[:\-–]\s*)?|Post\s*(?:Code|No\.?)\s*[:\-–]?\s*([A-Z0-9\-\/]+)\s*[:\-–]?\s*)([A-Za-z][^\n]{4,95})$/i;
+
+    let currentBlock = null;
+    const flushBlock = () => {
+      if (!currentBlock) return;
+      const body = currentBlock.lines.join(' ');
+      if (!/(?:post|vacancy|vacancies|qualification|essential|pay|level|age|experience|b\.?e\.?|b\.?tech|m\.?sc|mca|fellow|scientist|engineer|officer|associate)/i.test(body)) {
+        return;
+      }
+      const postTitle = currentBlock.title.replace(/\s{2,}.*$/, '').trim();
+      if (/^(?:general\s+instructions|how\s+to\s+apply|selection\s+procedure|terms\s+and\s+conditions|age\s+relaxation|application\s+fee)/i.test(postTitle)) {
+        return;
+      }
+      const quals = this.extractQualifications(body);
+      const remun = this.extractRemuneration(body);
+      const breakout = this.extractReservationBreakout(body);
+      const ageMatch = body.match(/(?:max(?:imum)?|upper)\s*age(?:\s*limit)?\s*[:\-–]?\s*(\d{2})\s*years?/i);
+      posts.push({
+        postCode: currentBlock.code || '',
+        postName: postTitle,
+        advertisementNumber: baseMeta.advertisementNumber || '',
+        numberOfPosts: breakout.totalPosts || undefined,
+        payScale: remun.amountText || baseMeta.remuneration?.amountText || '',
+        ageLimit: ageMatch ? { maxAge: parseInt(ageMatch[1], 10) } : undefined,
+        qualifications: quals,
+        extractedSnippet: body.slice(0, 260)
+      });
+    };
+
+    for (const line of lines) {
+      const m = line.match(postBoundaryRe);
+      if (m) {
+        flushBlock();
+        currentBlock = {
+          code: m[2] || m[1] || '',
+          title: (m[3] || '').trim(),
+          lines: [line]
+        };
+      } else if (currentBlock && currentBlock.lines.length < 18) {
+        currentBlock.lines.push(line);
+      }
+    }
+    flushBlock();
+
+    return posts.slice(0, 25);
+  }
 }

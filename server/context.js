@@ -973,7 +973,7 @@ export async function runScheduledApexScrape() {
     const chatId = (creds.telegramChatId || '5451190370').trim();
 
     const { ApexPortalScraper } = await import('./scrapers/apexPortalScraper.js');
-    const scrapeResult = await ApexPortalScraper.scrapeAllApexPortals({ forceRefresh: false });
+    const scrapeResult = await ApexPortalScraper.scrapeAllApexPortals({ forceRefresh: false, respectTiers: true });
 
     if (scrapeResult && scrapeResult.success && Array.isArray(scrapeResult.vacancies) && scrapeResult.vacancies.length > 0) {
       const existingLive = loadStoredLiveVacancies();

@@ -1,4 +1,8 @@
+import fs from 'fs';
+import path from 'path';
+import crypto from 'crypto';
 import {
+  ROOT_DIR,
   sendJson,
   readRequestBody,
   loadStoredCredentials,
@@ -8,43 +12,192 @@ import {
   loadTrainingCorpus,
   saveTrainingCorpusSample,
   decryptCdacPayload,
-  extractTextFromPdfBuffer
+  extractTextFromPdfBuffer,
+  safeFetchExternal
 } from '../context.js';
 import { ContinuousLearningEngine } from '../../js/engine/aiSuggestionsEngine.js';
 import { GovernmentPdfParser } from '../../js/engine/pdfExtractionEngine.js';
 
-export async function callGeminiApi(apiKey, promptText) {
-  const candidateModels = [
-    'gemini-3.1-flash-lite-preview',
-    'gemini-3-flash-preview',
-    'gemini-3.1-flash-lite',
-    'gemini-3.8-flash',
-    'gemini-3.7-flash',
-    'gemini-3.5-flash',
-    'gemini-flash-latest'
-  ];
+const GEMINI_MODELS_CACHE_FILE = path.join(ROOT_DIR, 'data', 'gemini-models-cache.json');
+const AI_EXTRACT_CACHE_FILE = path.join(ROOT_DIR, 'data', 'ai-extract-cache.json');
+const MODELS_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const FALLBACK_GEMINI_MODELS = [
+  'gemini-2.5-flash-lite',
+  'gemini-2.5-flash',
+  'gemini-2.0-flash',
+  'gemini-flash-latest'
+];
+
+const VACANCY_EXTRACTION_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    title: { type: 'STRING' },
+    organisation: { type: 'STRING' },
+    advertisementNumber: { type: 'STRING' },
+    sector: { type: 'STRING' },
+    employmentType: { type: 'STRING' },
+    totalPosts: { type: 'INTEGER' },
+    payScale: { type: 'STRING' },
+    closingDate: { type: 'STRING' },
+    closingDateEvidenceSpan: { type: 'STRING' },
+    publishedDate: { type: 'STRING' },
+    walkInDate: { type: 'STRING' },
+    ageCutOffDate: { type: 'STRING' },
+    qualifications: { type: 'ARRAY', items: { type: 'STRING' } },
+    selectionProcess: { type: 'STRING' },
+    isEligible: { type: 'BOOLEAN' },
+    eligibilityRationale: { type: 'STRING' }
+  }
+};
+
+/**
+ * Queries Gemini /v1beta/models once per 24h and filters to live Flash/Lite generateContent models,
+ * eliminating wasted 404 hops on non-existent model IDs.
+ */
+export async function getVerifiedGeminiModels(apiKey) {
+  try {
+    if (fs.existsSync(GEMINI_MODELS_CACHE_FILE)) {
+      const cached = JSON.parse(fs.readFileSync(GEMINI_MODELS_CACHE_FILE, 'utf8') || '{}');
+      if (cached.cachedAt && (Date.now() - new Date(cached.cachedAt).getTime() < MODELS_CACHE_TTL_MS) && Array.isArray(cached.models) && cached.models.length > 0) {
+        return cached.models;
+      }
+    }
+  } catch (_) {}
+
+  if (!apiKey) return FALLBACK_GEMINI_MODELS;
+
+  try {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`, {
+      signal: AbortSignal.timeout(8000)
+    });
+    if (!res.ok) return FALLBACK_GEMINI_MODELS;
+    const data = await res.json();
+    const valid = (data.models || [])
+      .filter(m =>
+        Array.isArray(m.supportedGenerationMethods) &&
+        m.supportedGenerationMethods.includes('generateContent') &&
+        /flash/i.test(m.name || '') &&
+        !/audio|tts|image|live|thinking/i.test(m.name || '')
+      )
+      .map(m => String(m.name).replace(/^models\//, ''))
+      .sort((a, b) => {
+        const rank = (name) => {
+          if (name.includes('2.5-flash-lite')) return 1;
+          if (name.includes('2.5-flash')) return 2;
+          if (name.includes('2.0-flash-lite')) return 3;
+          if (name.includes('2.0-flash')) return 4;
+          if (name.includes('flash-latest')) return 5;
+          return 10;
+        };
+        return rank(a) - rank(b);
+      });
+
+    if (valid.length > 0) {
+      const topList = valid.slice(0, 6);
+      try {
+        const dir = path.dirname(GEMINI_MODELS_CACHE_FILE);
+        if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+        fs.writeFileSync(GEMINI_MODELS_CACHE_FILE, JSON.stringify({
+          cachedAt: new Date().toISOString(),
+          models: topList
+        }, null, 2), 'utf8');
+      } catch (_) {}
+      return topList;
+    }
+  } catch (_) {}
+
+  return FALLBACK_GEMINI_MODELS;
+}
+
+/**
+ * Anti-hallucination verifier: confirms an AI-claimed date's quoted text span
+ * (or numeric day+year / DD-MM-YYYY representation) actually exists in the raw source text.
+ */
+export function verifyDateEvidenceSpan(rawSourceText, claimedIsoDate, evidenceSpan = '') {
+  if (!claimedIsoDate || !/^\d{4}-\d{2}-\d{2}$/.test(String(claimedIsoDate).trim())) {
+    return { verified: false, confidence: 0.0, reason: 'Invalid or missing ISO date' };
+  }
+  const sourceNorm = String(rawSourceText || '').replace(/\s+/g, ' ').toLowerCase();
+  const spanNorm = String(evidenceSpan || '').replace(/\s+/g, ' ').trim().toLowerCase();
+
+  // Check exact quoted span presence (min 5 non-trivial chars)
+  if (spanNorm.length >= 5 && sourceNorm.includes(spanNorm)) {
+    return { verified: true, confidence: 0.96, reason: 'Quoted date evidence span verified in source text' };
+  }
+
+  // Fallback check: confirm year and numeric day appear near each other in source text
+  const [year, month, day] = claimedIsoDate.split('-');
+  const dayNum = String(parseInt(day, 10));
+  const monthNum = String(parseInt(month, 10));
+  const hasDayAndYear = new RegExp(`\\b0?${dayNum}(?:st|nd|rd|th)?\\b[\\s\\S]{0,24}\\b${year}\\b|\\b${year}\\b[\\s\\S]{0,12}\\b0?${monthNum}\\b[\\s\\S]{0,12}\\b0?${dayNum}\\b`, 'i').test(sourceNorm);
+
+  if (hasDayAndYear) {
+    return { verified: true, confidence: 0.85, reason: 'Date components corroborated in source text' };
+  }
+
+  return {
+    verified: false,
+    confidence: 0.25,
+    reason: `Rejected ungrounded date (${claimedIsoDate}): quoted span not present in source text`
+  };
+}
+
+function getAiExtractionCache(contentHash) {
+  try {
+    if (!fs.existsSync(AI_EXTRACT_CACHE_FILE)) return null;
+    const store = JSON.parse(fs.readFileSync(AI_EXTRACT_CACHE_FILE, 'utf8') || '{}');
+    return store[contentHash] || null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function saveAiExtractionCache(contentHash, payload) {
+  try {
+    let store = {};
+    if (fs.existsSync(AI_EXTRACT_CACHE_FILE)) {
+      store = JSON.parse(fs.readFileSync(AI_EXTRACT_CACHE_FILE, 'utf8') || '{}');
+    }
+    store[contentHash] = { ...payload, cachedAt: new Date().toISOString() };
+    const entries = Object.entries(store);
+    if (entries.length > 200) {
+      store = Object.fromEntries(entries.slice(-200));
+    }
+    const dir = path.dirname(AI_EXTRACT_CACHE_FILE);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(AI_EXTRACT_CACHE_FILE, JSON.stringify(store, null, 2), 'utf8');
+  } catch (_) {}
+}
+
+export async function callGeminiApi(apiKey, promptText, options = {}) {
+  const candidateModels = await getVerifiedGeminiModels(apiKey);
   let lastErr = null;
 
   for (const model of candidateModels) {
     try {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const generationConfig = {
+        temperature: options.temperature ?? 0.2,
+        maxOutputTokens: options.maxOutputTokens ?? 2048
+      };
+      if (options.responseSchema) {
+        generationConfig.responseMimeType = 'application/json';
+        generationConfig.responseSchema = options.responseSchema;
+      }
+
       const response = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           contents: [{ parts: [{ text: promptText }] }],
-          generationConfig: {
-            temperature: 0.2,
-            maxOutputTokens: 2048
-          }
+          generationConfig
         }),
-        signal: AbortSignal.timeout(8000)
+        signal: AbortSignal.timeout(10000)
       });
 
       if (!response.ok) {
         const errText = await response.text();
         lastErr = new Error(`Gemini API HTTP ${response.status} (${model}): ${errText.slice(0, 160)}`);
-        // On 503 (high demand), 429 (rate limit), 404 (not found), or 500, failover to next candidate model
         console.warn(`[Gemini Failover] Model ${model} returned HTTP ${response.status}. Trying next candidate model...`);
         continue;
       }
@@ -425,9 +578,9 @@ export async function handleAiRoutes(req, res, reqPath) {
 
       let parsedUrl;
       try {
-        parsedUrl = new URL(url.startsWith('http') ? url : `https://${url}`);
-      } catch (e) {
-        sendJson(res, 400, { success: false, error: 'Invalid URL format.' });
+        parsedUrl = await assertSafeExternalUrl(url);
+      } catch (secErr) {
+        sendJson(res, 400, { success: false, error: secErr.message });
         return true;
       }
 
@@ -510,14 +663,26 @@ export async function handleAiRoutes(req, res, reqPath) {
         }
       }
 
-      // Fetch target URL with timeout
-      const response = await fetch(parsedUrl.href, {
-        headers: {
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) VacancyRadarBot/1.0',
-          'Accept': 'text/html,application/xhtml+xml,application/pdf,*/*'
-        },
-        signal: AbortSignal.timeout(15000)
-      });
+      // Fetch target URL safely (SSRF guard, redirect & size checks)
+      let fetched;
+      try {
+        fetched = await safeFetchExternal(parsedUrl.href, {
+          timeoutMs: 15000,
+          maxBytes: 12 * 1024 * 1024,
+          allowedContentTypes: ['text/html', 'application/xhtml+xml', 'application/pdf', 'application/octet-stream', 'text/plain'],
+          headers: {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) VacancyRadarBot/1.0',
+            'Accept': 'text/html,application/xhtml+xml,application/pdf,*/*'
+          }
+        });
+      } catch (secErr) {
+        sendJson(res, 400, { success: false, error: secErr.message });
+        return true;
+      }
+
+      const { response, finalUrl, contentType, buffer: fetchedBuffer } = fetched;
+      parsedUrl = new URL(finalUrl);
+      const effectiveDomain = parsedUrl.hostname.replace(/^www\./, '').toLowerCase();
 
       if (!response.ok) {
         sendJson(res, 400, {
@@ -527,27 +692,26 @@ export async function handleAiRoutes(req, res, reqPath) {
         return true;
       }
 
-      const contentType = response.headers.get('content-type') || '';
       const isPdf = contentType.includes('pdf') || parsedUrl.pathname.toLowerCase().endsWith('.pdf');
 
       let title = '';
-      let organisation = domain.split('.')[0].toUpperCase();
+      let organisation = effectiveDomain.split('.')[0].toUpperCase();
       let advertisementNumber = '';
       let dates = {};
       let pdfUrl = isPdf ? parsedUrl.href : '';
       let snippet = '';
+      let fullSourceText = '';
 
       if (isPdf) {
-        const arrayBuf = await response.arrayBuffer();
-        const buf = Buffer.from(arrayBuf);
-        const { text } = await extractTextFromPdfBuffer(buf);
+        const { text } = await extractTextFromPdfBuffer(fetchedBuffer);
+        fullSourceText = text;
         const parsedMeta = GovernmentPdfParser.parseNotificationText(text, parsedUrl.href);
-        title = parsedMeta.summarySnippet?.slice(0, 80) || `Recruitment Notice (${domain})`;
+        title = parsedMeta.summarySnippet?.slice(0, 80) || `Recruitment Notice (${effectiveDomain})`;
         advertisementNumber = parsedMeta.advertisementNumber || '';
         dates = parsedMeta.dates || {};
         snippet = parsedMeta.summarySnippet || text.slice(0, 300);
       } else {
-        const html = await response.text();
+        const html = fetchedBuffer.toString('utf8');
         const titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i);
         if (titleMatch) title = titleMatch[1].replace(/\s+/g, ' ').trim();
 
@@ -564,6 +728,7 @@ export async function handleAiRoutes(req, res, reqPath) {
                               .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, '')
                               .replace(/<[^>]+>/g, ' ')
                               .replace(/\s+/g, ' ');
+        fullSourceText = `${title} ${cleanText}`;
 
         advertisementNumber = GovernmentPdfParser.extractAdvtNumber(cleanText);
         dates = GovernmentPdfParser.extractDates(cleanText);
@@ -577,63 +742,92 @@ export async function handleAiRoutes(req, res, reqPath) {
         'cdac.in': 'Centre for Development of Advanced Computing (C-DAC)',
         'nielit.gov.in': 'National Institute of Electronics and IT (NIELIT)',
         'upsc.gov.in': 'Union Public Service Commission (UPSC)',
+        'ssc.gov.in': 'Staff Selection Commission (SSC)',
         'ssc.nic.in': 'Staff Selection Commission (SSC)',
         'nfsu.ac.in': 'National Forensic Sciences University (NFSU)',
         'bhel.com': 'Bharat Heavy Electricals Limited (BHEL)',
         'bel-india.in': 'Bharat Electronics Limited (BEL)',
         'hal-india.co.in': 'Hindustan Aeronautics Limited (HAL)'
       };
-      if (knownApexMap[domain]) {
-        organisation = knownApexMap[domain];
+      if (knownApexMap[effectiveDomain]) {
+        organisation = knownApexMap[effectiveDomain];
       }
 
       let aiModelUsed = null;
       let aiAnalysis = null;
+      let aiCached = false;
+      let dateConfidence = dates.closingDate ? 0.90 : 0.40;
+      let needsReview = !dates.closingDate;
       const apiKey = (loadStoredCredentials().geminiApiKey || '').trim();
 
       if (apiKey && (snippet || title)) {
         try {
-          const rawDocText = isPdf ? snippet : (snippet + ' ' + (title || ''));
-          const corpusSamples = loadTrainingCorpus();
-          const fewShotPrompt = ContinuousLearningEngine.formatFewShotPrompt({
-            rawText: rawDocText,
-            domain,
-            profile: body.profile || {},
-            samples: corpusSamples
-          });
+          const rawDocText = (isPdf ? fullSourceText : (fullSourceText.slice(0, 6000) || (snippet + ' ' + (title || ''))));
+          const contentHash = crypto.createHash('sha256').update(`${effectiveDomain}|${rawDocText.slice(0, 8000)}`).digest('hex');
+          const cachedExtraction = getAiExtractionCache(contentHash);
 
-          const geminiRes = await callGeminiApi(apiKey, fewShotPrompt);
-          const geminiText = typeof geminiRes === 'string' ? geminiRes : geminiRes.text;
-          const parsedAi = ContinuousLearningEngine.parseGeminiExtraction(geminiText);
+          let parsedAi = null;
+          if (cachedExtraction && cachedExtraction.parsedAi) {
+            parsedAi = cachedExtraction.parsedAi;
+            aiModelUsed = cachedExtraction.model || 'gemini-cached';
+            aiCached = true;
+          } else {
+            const corpusSamples = loadTrainingCorpus();
+            const fewShotPrompt = ContinuousLearningEngine.formatFewShotPrompt({
+              rawText: rawDocText.slice(0, 6000),
+              domain: effectiveDomain,
+              profile: body.profile || {},
+              samples: corpusSamples
+            }) + '\nCRITICAL ANTI-HALLUCINATION RULE: Always populate closingDateEvidenceSpan with the EXACT verbatim substring from the source text proving closingDate, or leave closingDate empty if not explicitly printed.';
+
+            const geminiRes = await callGeminiApi(apiKey, fewShotPrompt, { responseSchema: VACANCY_EXTRACTION_SCHEMA });
+            const geminiText = typeof geminiRes === 'string' ? geminiRes : geminiRes.text;
+            parsedAi = ContinuousLearningEngine.parseGeminiExtraction(geminiText);
+            aiModelUsed = (typeof geminiRes === 'object' && geminiRes.model) ? geminiRes.model : 'gemini-2.5-flash';
+            if (parsedAi) {
+              saveAiExtractionCache(contentHash, { model: aiModelUsed, parsedAi });
+            }
+          }
 
           if (parsedAi) {
             aiAnalysis = parsedAi;
-            aiModelUsed = (typeof geminiRes === 'object' && geminiRes.model) ? geminiRes.model : 'gemini-1.5-flash';
-
             if (parsedAi.title) title = parsedAi.title;
             if (parsedAi.organisation && parsedAi.organisation !== 'Official Employer') organisation = parsedAi.organisation;
             if (parsedAi.advertisementNumber) advertisementNumber = parsedAi.advertisementNumber;
-            if (parsedAi.dates?.closingDate) {
-              dates = { ...dates, closingDate: parsedAi.dates.closingDate };
+
+            if (parsedAi.dates?.closingDate || parsedAi.closingDate) {
+              const aiClosing = parsedAi.closingDate || parsedAi.dates?.closingDate;
+              const spanCheck = verifyDateEvidenceSpan(rawDocText, aiClosing, parsedAi.closingDateEvidenceSpan || '');
+              if (spanCheck.verified) {
+                dates = { ...dates, closingDate: aiClosing };
+                dateConfidence = spanCheck.confidence;
+                needsReview = false;
+              } else {
+                // Keep deterministic parser date if present; reject ungrounded AI date
+                dateConfidence = dates.closingDate ? 0.85 : spanCheck.confidence;
+                needsReview = !dates.closingDate;
+              }
             }
-            if (parsedAi.dates?.publishedDate) {
-              dates = { ...dates, publishedDate: parsedAi.dates.publishedDate };
+            if (parsedAi.publishedDate || parsedAi.dates?.publishedDate) {
+              dates = { ...dates, publishedDate: parsedAi.publishedDate || parsedAi.dates?.publishedDate };
             }
+            if (parsedAi.walkInDate) dates.walkInDate = parsedAi.walkInDate;
+            if (parsedAi.ageCutOffDate) dates.ageCutOffDate = parsedAi.ageCutOffDate;
           }
         } catch (aiErr) {
           console.warn('Live Gemini Cloud extraction notice (falling back to parser):', aiErr.message);
         }
       }
 
-      const isNewLearned = saveLearnedSource(domain, {
+      const isNewLearned = saveLearnedSource(effectiveDomain, {
         url: parsedUrl.href,
         organisation
       });
 
       const learningSpecimen = ContinuousLearningEngine.buildLearningSpecimen({
-        domain,
+        domain: effectiveDomain,
         organisation,
-        title: title || `Opportunity at ${domain}`,
+        title: title || `Opportunity at ${effectiveDomain}`,
         advertisementNumber,
         sector: aiAnalysis?.sector || 'Central Government',
         totalPosts: aiAnalysis?.totalPosts || 0,
@@ -652,15 +846,16 @@ export async function handleAiRoutes(req, res, reqPath) {
       sendJson(res, 200, {
         success: true,
         extracted: {
-          title: title || `Verified Opportunity at ${domain}`,
+          title: title || `Verified Opportunity at ${effectiveDomain}`,
           organisation,
-          domain,
+          domain: effectiveDomain,
           sourceUrl: parsedUrl.href,
           pdfUrl,
           advertisementNumber,
           dates,
           snippet,
           sector: aiAnalysis?.sector || 'Central Government',
+          employmentType: aiAnalysis?.employmentType || '',
           totalPosts: aiAnalysis?.totalPosts || 0,
           payScale: aiAnalysis?.payScale || '',
           qualifications: aiAnalysis?.qualifications || [],
@@ -668,15 +863,17 @@ export async function handleAiRoutes(req, res, reqPath) {
           reservationBreakout: aiAnalysis?.reservationBreakout || {},
           selectionProcess: aiAnalysis?.selectionProcess || '',
           isEligible: aiAnalysis?.isEligible !== false,
-          eligibilityRationale: aiAnalysis?.eligibilityRationale || 'Verified from official portal circular.'
+          eligibilityRationale: aiAnalysis?.eligibilityRationale || 'Verified from official portal circular.',
+          dateConfidence,
+          needsReview
         },
-        aiEngine: aiModelUsed ? `${aiModelUsed} (Cloud Serverless Engine)` : 'High-Speed Parser (Deterministic)',
+        aiEngine: aiModelUsed ? `${aiModelUsed}${aiCached ? ' (Hash Cached)' : ''} (Cloud Serverless Engine)` : 'High-Speed Parser (Deterministic)',
         learned: {
-          domain,
+          domain: effectiveDomain,
           isNewSource: isNewLearned,
           message: isNewLearned 
-            ? `Learned new portal "${domain}"! Stored in continuous learning memory.`
-            : `Domain "${domain}" is active in continuous learning registry.`,
+            ? `Learned new portal "${effectiveDomain}"! Stored in continuous learning memory.`
+            : `Domain "${effectiveDomain}" is active in continuous learning registry.`,
           corpusSpecimensCount: loadTrainingCorpus().length
         }
       });

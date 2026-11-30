@@ -4,19 +4,27 @@ import {
   checkRateLimit,
   loadStoredCredentials,
   saveStoredCredentials,
-  PUBLIC_SEARXNG_MIRRORS
+  PUBLIC_SEARXNG_MIRRORS,
+  getIstTodayIso
 } from '../context.js';
 
 const MONTH_MAP = {
   jan: 1, january: 1, feb: 2, february: 2, mar: 3, march: 3,
   apr: 4, april: 4, may: 5, jun: 6, june: 6, jul: 7, july: 7,
   aug: 8, august: 8, sep: 9, sept: 9, september: 9,
-  oct: 10, october: 10, nov: 11, november: 11, dec: 12, december: 12
+  oct: 10, october: 10, nov: 11, november: 11, dec: 12, december: 12,
+  'जनवरी': 1, 'फ़रवरी': 2, 'फरवरी': 2, 'मार्च': 3, 'अप्रैल': 4, 'मई': 5,
+  'जून': 6, 'जुलाई': 7, 'अगस्त': 8, 'सितंबर': 9, 'सितम्बर': 9,
+  'अक्टूबर': 10, 'नवंबर': 11, 'नवम्बर': 11, 'दिसंबर': 12, 'दिसम्बर': 12
 };
+
+function normalizeHindiDigits(str) {
+  return String(str || '').replace(/[\u0966-\u096F]/g, d => String(d.charCodeAt(0) - 0x0966));
+}
 
 export function parseIndianDate(raw) {
   if (!raw || typeof raw !== 'string') return '';
-  const s = raw.trim();
+  const s = normalizeHindiDigits(raw).trim();
 
   // 1. YYYY-MM-DD / YYYY/MM/DD
   let m = s.match(/\b(20[1-3]\d)[-\/\.](\d{1,2})[-\/\.](\d{1,2})\b/);
@@ -37,8 +45,8 @@ export function parseIndianDate(raw) {
     }
   }
 
-  // 3. DD Month YYYY or DD-MMM-YYYY (e.g. "21st December 2026", "25 Nov 2026")
-  m = s.match(/\b(\d{1,2})(?:st|nd|rd|th)?[\s\-\/,]+([A-Za-z]{3,9})[\s\-\/,]+(20[1-3]\d)\b/i);
+  // 3. DD Month YYYY or DD-MMM-YYYY (English + Hindi months, e.g. "21st December 2026" or "15 दिसंबर 2026")
+  m = s.match(/(\d{1,2})(?:st|nd|rd|th)?[\s\-\/,]+([A-Za-z\u0900-\u097F]{2,14})[\s\-\/,]+(20[1-3]\d)/i);
   if (m) {
     const d = parseInt(m[1], 10), mo = MONTH_MAP[m[2].toLowerCase()], y = parseInt(m[3], 10);
     if (mo && d >= 1 && d <= 31) {
@@ -59,8 +67,22 @@ export function parseIndianDate(raw) {
 }
 
 export function parseJobDates(title, snippet, pubDateStr, options = {}) {
-  const text = `${title || ''} ${snippet || ''}`.replace(/\s+/g, ' ');
-  // Strip age/experience/salary revision cut-off phrases so they are not mistaken for vacancy dates
+  const text = normalizeHindiDigits(`${title || ''} ${snippet || ''}`).replace(/\s+/g, ' ');
+
+  // Extract explicit milestone dates before stripping age/revision cutoffs from deadline search
+  const extractMilestoneDate = (regex) => {
+    const m = text.match(regex);
+    return m && m[1] ? parseIndianDate(m[1]) : '';
+  };
+  const ageCutOffDate = extractMilestoneDate(/(?:upper\s+age(?:\s+limit)?|age|crucial\s+date|eligibility)\s+(?:limit\s+)?(?:as\s+on|reckoned\s+as\s+on)\s*[:–—\-]*\s*([^\)\n\r;]{4,35})/i);
+  const registrationStart = extractMilestoneDate(/(?:starting\s*date|commencement\s*of\s*online|opening\s*date|registration\s*opens|apply\s*from)\s*[:–—\-]*\s*([^\)\n\r;]{4,35})/i);
+  const feeLastDate = extractMilestoneDate(/(?:last\s*date\s*(?:for|of)\s*(?:fee|payment)|fee\s*payment\s*last\s*date)\s*[:–—\-]*\s*([^\)\n\r;]{4,35})/i);
+  const hardCopyDate = extractMilestoneDate(/(?:hard\s*copy|receipt\s*of\s*printed\s*application|speed\s*post[^\.\n]{0,20}by)\s*[:–—\-]*\s*([^\)\n\r;]{4,35})/i);
+  const walkInDate = extractMilestoneDate(/(?:walk[\s\-]*in[\s\-]*(?:interview|selection)(?:\s*date|\s*scheduled)?(?:\s*on)?)\s*[:–—\-]*\s*([^\)\n\r;]{4,35})/i);
+  const timeMatch = text.match(/(?:up\s*to|upto|till|by)\s+(\d{1,2}[:.]\d{2}\s*(?:hrs?|hours|p\.?m\.?|a\.?m\.?)?)/i);
+  const closingTime = timeMatch ? timeMatch[1].trim() : '';
+
+  // Strip age/experience/salary revision cut-off phrases so they are not mistaken for closing deadlines
   const cleanedTextForDates = text
     .replace(/(?:due\s+for\s+revision\s+w\.?e\.?f\.?|revision\s+w\.?e\.?f\.?|upper\s+age\s+limit\s+(?:as\s+on)?|age\s+as\s+on|experience\s+as\s+on|crucial\s+date|issued\s+on\s+or\s+after|valid\s+till\s+\d+\s+years)[^\)\.\n;]{0,45}/gi, ' ');
 
@@ -73,7 +95,7 @@ export function parseJobDates(title, snippet, pubDateStr, options = {}) {
       } else {
         const d = new Date(pubDateStr);
         if (!isNaN(d.getTime())) {
-          publishedAt = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+          publishedAt = getIstTodayIso(d);
         }
       }
     }
@@ -96,10 +118,10 @@ export function parseJobDates(title, snippet, pubDateStr, options = {}) {
     }
   }
 
-  // Extract explicit deadline / interview date markers (skip "as on" age/experience cutoffs)
+  // Extract explicit deadline / interview date markers (including Hindi अंतिम तिथि / वॉक-इन)
   let closingDate = '';
   const deadlinePatterns = [
-    /(?:last\s*date(?:\s+(?:for|of)\s+(?:receipt|submission|online|application|applying)[^:–—\d]{0,35})?|closing\s*date|apply\s*(?:on\s*or\s*)?before|deadline(?:\s+for\s+application\s+submission)?|end\s*date|extended\s*till|valid\s*till|on\s*or\s*before|walk[\s\-]*in[\s\-]*interview\s*date|intervie[w]?\s*date|scheduled\s*(?:for|on)|upto|till)\s*[:–—\(\-,]*\s*([^\)\n\r;]{4,55})/gi
+    /(?:last\s*date(?:\s+(?:for|of)\s+(?:receipt|submission|online|application|applying)[^:–—\d]{0,35})?|closing\s*date|apply\s*(?:on\s*or\s*)?before|deadline(?:\s+for\s+application\s+submission)?|end\s*date|extended\s*till|valid\s*till|on\s*or\s*before|walk[\s\-]*in[\s\-]*interview\s*date|intervie[w]?\s*date|scheduled\s*(?:for|on)|अंतिम\s*तिथि|आवेदन\s*की\s*अंतिम|upto|till)\s*[:–—\(\-,]*\s*((?:(?!\.\s|\b(?:last\s*date|closing\s*date|walk[\s\-]*in)\b)[^\)\n\r;]){4,55})/gi
   ];
 
   const candidateClosings = [];
@@ -116,10 +138,16 @@ export function parseJobDates(title, snippet, pubDateStr, options = {}) {
   if (candidateClosings.length > 0) {
     candidateClosings.sort();
     closingDate = candidateClosings[candidateClosings.length - 1];
+  } else if (walkInDate) {
+    closingDate = walkInDate;
   }
 
-  const isRolling = /\b(rolling\s*advertisement|throughout\s*the\s*year|adjunct\s*(?:engineer|scientist)|continuous\s*intake)\b/i.test(text);
+  const isRolling = /\b(rolling\s*advertisement|throughout\s*the\s*year|adjunct\s*(?:engineer|scientist)|continuous\s*intake|open\s*until\s*filled)\b/i.test(text);
   let isArchived = false;
+
+  const todayIso = getIstTodayIso();
+  const istTodayMs = Date.parse(`${todayIso}T00:00:00+05:30`);
+  const currentIstYear = parseInt(todayIso.slice(0, 4), 10);
 
   // Check if all referenced dates/years in the text are older than 35 days without a later closing date
   if (!closingDate && !isRolling) {
@@ -132,8 +160,8 @@ export function parseJobDates(title, snippet, pubDateStr, options = {}) {
     if (allDates.length > 0) {
       allDates.sort();
       const latestMentioned = allDates[allDates.length - 1];
-      const latestMs = new Date(latestMentioned).getTime();
-      const daysOld = (Date.now() - latestMs) / 86400000;
+      const latestMs = Date.parse(`${latestMentioned}T00:00:00+05:30`);
+      const daysOld = (istTodayMs - latestMs) / 86400000;
       if (daysOld > 35) {
         if (!publishedAt) publishedAt = latestMentioned;
         closingDate = latestMentioned;
@@ -143,8 +171,7 @@ export function parseJobDates(title, snippet, pubDateStr, options = {}) {
       }
     } else {
       const years = (cleanedTextForDates.match(/\b(20[1-2]\d)\b/g) || []).map(Number);
-      const currentYear = new Date().getFullYear();
-      if (years.length > 0 && Math.max(...years) < currentYear) {
+      if (years.length > 0 && Math.max(...years) < currentIstYear) {
         const latestYr = Math.max(...years);
         closingDate = `${latestYr}-12-31`;
         if (!publishedAt) publishedAt = `${latestYr}-12-01`;
@@ -154,23 +181,32 @@ export function parseJobDates(title, snippet, pubDateStr, options = {}) {
   }
 
   if (!closingDate && !isRolling && options.estimateFromFreshPubDate && pubDateStr && publishedAt) {
-    const pubMs = new Date(publishedAt).getTime();
-    if (!isNaN(pubMs) && (Date.now() - pubMs) <= 21 * 86400000) {
+    const pubMs = Date.parse(`${publishedAt}T00:00:00+05:30`);
+    if (!isNaN(pubMs) && (istTodayMs - pubMs) <= 21 * 86400000) {
       const estClose = new Date(pubMs + 28 * 86400000);
-      closingDate = estClose.toISOString().slice(0, 10);
-    } else if (!isNaN(pubMs) && (Date.now() - pubMs) > 35 * 86400000) {
+      closingDate = getIstTodayIso(estClose);
+    } else if (!isNaN(pubMs) && (istTodayMs - pubMs) > 35 * 86400000) {
       closingDate = publishedAt;
       isArchived = true;
     }
   }
 
-  const now = new Date();
-  const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   if (!publishedAt || (!isArchived && publishedAt > todayIso)) {
     publishedAt = todayIso;
   }
 
-  return { publishedAt, closingDate, isRolling, isArchived };
+  return {
+    publishedAt,
+    closingDate,
+    closingTime,
+    registrationStart,
+    feeLastDate,
+    hardCopyDate,
+    walkInDate,
+    ageCutOffDate,
+    isRolling,
+    isArchived
+  };
 }
 
 export async function handleSearchRoutes(req, res, reqPath) {

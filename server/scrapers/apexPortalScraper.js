@@ -26,7 +26,8 @@ import https from 'https';
 import {
   decryptCdacPayload,
   extractTextFromPdfBuffer,
-  saveLearnedSource
+  saveLearnedSource,
+  getIstTodayIso
 } from '../context.js';
 import { parseIndianDate, parseJobDates } from '../routes/searchRoutes.js';
 import { PageDiffEngine } from '../../js/engine/pageDiffEngine.js';
@@ -137,11 +138,10 @@ export function decodeHtmlText(raw) {
 }
 
 /**
- * Returns today's date in YYYY-MM-DD (local time)
+ * Returns today's date in YYYY-MM-DD (Asia/Kolkata IST)
  */
 export function getLocalTodayIso() {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  return getIstTodayIso();
 }
 
 /**

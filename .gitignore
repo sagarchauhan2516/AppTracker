@@ -12,8 +12,12 @@ data/credentials.json
 *.pem
 *.key
 
-# PDF cache (large binaries, regenerated on demand)
+# PDF & AI extraction runtime caches / ledgers (regenerated on demand)
 data/pdf-cache/
+data/ai-extract-cache.json
+data/gemini-models-cache.json
+data/notified-ledger.json
+data/expired_vacancies.json
 
 # Scratch / temporary files
 scratch/

@@ -24,6 +24,15 @@ import { VacancyLifecycleEngine } from '../js/engine/vacancyLifecycleEngine.js';
 import { TelegramAlertEngine } from '../js/engine/telegramAlertEngine.js';
 import { defaultProfile } from '../js/data/defaultProfile.js';
 import { ApexPortalScraper } from '../server/scrapers/apexPortalScraper.js';
+import {
+  getIstTodayIso,
+  loadStoredLiveVacancies,
+  saveStoredLiveVacancies,
+  reconcileVacanciesAndArchive,
+  filterUnnotifiedVacancies,
+  markVacanciesNotified,
+  dispatchTelegramMessageSafe
+} from '../server/context.js';
 
 // Relax TLS rejection for Indian National PKI / Government departmental certificates (.gov.in, .nic.in)
 if (process.env.NODE_TLS_REJECT_UNAUTHORIZED === undefined) {
@@ -89,9 +98,10 @@ async function extractPdfText(buffer) {
 }
 
 async function runDailyScraper() {
+  const istToday = getIstTodayIso();
   console.log('============================================================');
   console.log('🛰️ VACANCY RADAR INDIA — DETERMINISTIC RUNNER');
-  console.log(`⏰ Started at: ${new Date().toISOString()}`);
+  console.log(`⏰ Started at: ${new Date().toISOString()} (IST Date: ${istToday})`);
   console.log('============================================================\n');
 
   const creds = loadCredentials();
@@ -213,7 +223,7 @@ async function runDailyScraper() {
 
   saveSnapshots(snapshots);
 
-  // 2. Direct Apex Portal Web Scrapers (C-DAC, NFSU, NIELIT, DRDO, UPSC, CERT-In)
+  // 2. Direct Apex Portal Web Scrapers (C-DAC, NFSU, NIELIT, DRDO, UPSC, CERT-In, BEL, CSIR, POWERGRID, ISRO, RBI)
   console.log('\n🕷️ Running Apex Portal Web Scrapers (Direct Discovery)...');
   try {
     const apexResult = await ApexPortalScraper.scrapeAllApexPortals({ forceRefresh: false });
@@ -225,11 +235,27 @@ async function runDailyScraper() {
     console.warn(`   ⚠️ Apex Web Scraper notice: ${apexErr.message}`);
   }
 
+  // Reconcile corrigenda, archive expired items in Asia/Kolkata (IST), and check notified ledger
+  const {
+    activeVacancies,
+    extendedVacancies,
+    archivedCount,
+    mergedCorrigendaCount
+  } = reconcileVacanciesAndArchive({
+    incomingVacancies: allDiscoveredVacancies,
+    existingLive: loadStoredLiveVacancies(),
+    todayIso: getIstTodayIso()
+  });
+  saveStoredLiveVacancies(activeVacancies);
+
+  const { pendingNew, pendingExtended } = filterUnnotifiedVacancies(activeVacancies, extendedVacancies);
+  const notifyBatch = [...pendingExtended, ...pendingNew];
+
   console.log('\n------------------------------------------------------------');
-  console.log(`📊 RUN RESULTS:`);
+  console.log(`📊 RUN RESULTS (Asia/Kolkata IST):`);
   console.log(`   Portals Checked: ${runReport.portalsChecked} (Unchanged 304: ${runReport.portalsNotModified})`);
-  console.log(`   Total Discovered Vacancies: ${allDiscoveredVacancies.length}`);
-  console.log(`   New Circulars Detected: ${runReport.newCircularsFound}`);
+  console.log(`   Active Reconciled Vacancies: ${activeVacancies.length} (Archived: ${archivedCount}, Merged Corrigenda: ${mergedCorrigendaCount})`);
+  console.log(`   New Circulars: ${pendingNew.length} | Deadline Extensions: ${pendingExtended.length}`);
   console.log(`   PDFs Parsed: ${runReport.pdfsParsed}`);
   console.log('------------------------------------------------------------\n');
 
@@ -237,15 +263,15 @@ async function runDailyScraper() {
   const webhookUrl = process.env.GOOGLE_WEBHOOK_URL || creds.googleAppsScriptWebhookUrl;
   const secretToken = process.env.WEBHOOK_SECRET_TOKEN || creds.webhookSecretToken;
 
-  if (webhookUrl && allDiscoveredVacancies.length > 0) {
-    console.log(`☁️ Pushing ${allDiscoveredVacancies.length} discovered vacancies to Google Apps Script Webhook...`);
+  if (webhookUrl && notifyBatch.length > 0) {
+    console.log(`☁️ Pushing ${activeVacancies.length} active vacancies (${notifyBatch.length} new/extended) to Google Apps Script Webhook...`);
     try {
       const pushRes = await fetch(webhookUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({
-          action: 'SAVE_VACANCY',
-          vacancies: allDiscoveredVacancies,
+          action: 'SYNC_VACANCIES',
+          vacancies: activeVacancies,
           secretToken: secretToken || ''
         }),
         signal: AbortSignal.timeout(20000)
@@ -259,32 +285,35 @@ async function runDailyScraper() {
     console.log('ℹ️ No Google Apps Script Webhook URL configured (push skipped).');
   }
 
-  // Dispatch Telegram Digest if configured
+  // Dispatch Telegram Digest ONLY for newly discovered or extended vacancies
   const botToken = process.env.TELEGRAM_BOT_TOKEN || creds.telegramBotToken;
-  const rawChatIds = (process.env.TELEGRAM_CHAT_ID || creds.telegramChatId || '').split(/[,\s;]+/).map(s => s.trim()).filter(Boolean);
+  const chatIdStr = process.env.TELEGRAM_CHAT_ID || creds.telegramChatId || '';
 
-  if (botToken && rawChatIds.length > 0) {
-    console.log(`📬 Formatting and dispatching Telegram Daily Digest to ${rawChatIds.length} target chat(s)...`);
-    const activeProfileName = defaultProfile.name || 'Digital Forensics & Incident Response (DFIR)';
-    const digestText = TelegramAlertEngine.formatDailyDigest(allDiscoveredVacancies, { name: activeProfileName });
-    for (const targetId of rawChatIds) {
-      try {
-        const tgRes = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ chat_id: targetId, text: digestText, parse_mode: 'Markdown' }),
-          signal: AbortSignal.timeout(12000)
-        });
-        const tgData = await tgRes.json();
-        if (tgData.ok) {
-          console.log(`   ✅ Telegram Daily Digest delivered to ${targetId} (Message ID: ${tgData.result?.message_id})`);
-        } else {
-          console.warn(`   ⚠️ Telegram delivery notice for ${targetId}: ${tgData.description}`);
-        }
-      } catch (tgErr) {
-        console.error(`   ❌ Telegram failed for ${targetId}: ${tgErr.message}`);
-      }
+  if (botToken && chatIdStr && notifyBatch.length > 0) {
+    console.log(`📬 Dispatching Telegram Digest for ${notifyBatch.length} new/extended notice(s)...`);
+    const lines = notifyBatch.slice(0, 8).map((v, i) => {
+      const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const tag = v.deadlineExtended ? '🔄 <b>[DEADLINE EXTENDED]</b> ' : '';
+      return `${tag}<b>${i + 1}. ${esc(v.organisation)}</b>\n` +
+        `📋 <b>${esc(v.title)}</b>\n` +
+        `📅 Deadline: <code>${esc(v.dates?.closingDate || 'Open/Rolling')}</code>\n` +
+        `🔗 <a href="${esc(v.sourceUrl)}">Official Link</a>`;
+    }).join('\n\n');
+
+    const tgMsg = `🛰️ <b>Vacancy Radar India — Daily Discovery Digest</b>\n\n` +
+      `🆕 New: <b>${pendingNew.length}</b> • 🔄 Extended: <b>${pendingExtended.length}</b> • Active: <b>${activeVacancies.length}</b>\n\n` +
+      lines;
+
+    const tgRes = await dispatchTelegramMessageSafe(botToken, chatIdStr, tgMsg, true);
+    if (tgRes.sentCount > 0) {
+      markVacanciesNotified(notifyBatch);
+      console.log(`   ✅ Telegram Digest delivered (${tgRes.sentCount} chat(s)).`);
     }
+    if (tgRes.errors.length > 0) {
+      console.warn(`   ⚠️ Telegram delivery warnings: ${tgRes.errors.join(' | ')}`);
+    }
+  } else if (notifyBatch.length === 0) {
+    console.log('ℹ️ Zero unnotified/extended vacancies; duplicate Telegram digest suppressed.');
   }
 
   console.log('\n🏁 Deterministic runner completed successfully.\n');

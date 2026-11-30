@@ -3,6 +3,8 @@ import https from 'https';
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
+import dns from 'dns/promises';
+import net from 'net';
 import { fileURLToPath } from 'url';
 import { createRequire } from 'module';
 import dotenv from 'dotenv';
@@ -35,6 +37,221 @@ export function getGovTlsOptions(url) {
     }
   } catch (_) {}
   return {};
+}
+
+/**
+ * Returns today's YYYY-MM-DD strictly in Asia/Kolkata (IST), preventing UTC midnight drift in CI runners.
+ */
+export function getIstTodayIso(date = new Date()) {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kolkata',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).format(date);
+  } catch (_) {
+    const istMs = date.getTime() + 330 * 60 * 1000;
+    return new Date(istMs).toISOString().slice(0, 10);
+  }
+}
+
+/**
+ * Checks whether an IPv4 or IPv6 address belongs to loopback, link-local, metadata, or private ranges.
+ */
+export function isPrivateOrReservedIp(ipRaw) {
+  if (!ipRaw || typeof ipRaw !== 'string') return true;
+  let ip = ipRaw.trim().toLowerCase().replace(/^\[|\]$/g, '');
+  if (ip.includes('%')) ip = ip.split('%')[0];
+  if (ip.startsWith('::ffff:')) {
+    const mapped = ip.slice(7);
+    if (net.isIPv4(mapped)) ip = mapped;
+  }
+
+  if (net.isIPv4(ip)) {
+    const parts = ip.split('.').map(Number);
+    if (parts.length !== 4 || parts.some(n => isNaN(n) || n < 0 || n > 255)) return true;
+    const [a, b] = parts;
+    if (a === 0 || a === 10 || a === 127) return true; // 0.0.0.0/8, 10.0.0.0/8, 127.0.0.0/8
+    if (a === 169 && b === 254) return true; // 169.254.0.0/16 link-local & cloud metadata
+    if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12
+    if (a === 192 && b === 168) return true; // 192.168.0.0/16
+    if (a === 100 && b >= 64 && b <= 127) return true; // 100.64.0.0/10 CGNAT
+    if (a >= 224) return true; // Multicast & reserved
+    return false;
+  }
+
+  if (net.isIPv6(ip)) {
+    if (ip === '::' || ip === '::1' || ip === '0:0:0:0:0:0:0:1' || ip === '0:0:0:0:0:0:0:0') return true;
+    if (/^(?:fc|fd)[0-9a-f]{2}:/i.test(ip)) return true; // Unique local fc00::/7
+    if (/^fe[89ab][0-9a-f]:/i.test(ip)) return true; // Link-local fe80::/10
+    if (/^ff[0-9a-f]{2}:/i.test(ip)) return true; // Multicast
+    return false;
+  }
+
+  return true;
+}
+
+/**
+ * Validates that a user-supplied URL points to a public HTTP(S) host (SSRF protection).
+ */
+export async function assertSafeExternalUrl(rawUrl, options = {}) {
+  let parsed;
+  try {
+    const rawStr = String(rawUrl || '').trim();
+    if (!rawStr) throw new Error('Empty URL');
+    if (rawStr.startsWith('//')) {
+      throw new Error('Blocked protocol-relative URL');
+    }
+    const hasExplicitScheme = /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(rawStr);
+    const normalized = hasExplicitScheme ? rawStr : `https://${rawStr}`;
+    parsed = new URL(normalized);
+  } catch (e) {
+    throw new Error(e?.message?.startsWith('Blocked') ? e.message : 'Invalid external URL format.');
+  }
+
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error(`Blocked unsupported URL protocol: ${parsed.protocol}`);
+  }
+
+  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (
+    !host ||
+    host === 'localhost' ||
+    host === 'metadata' ||
+    host.endsWith('.localhost') ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal')
+  ) {
+    throw new Error(`Blocked internal/reserved hostname: ${host}`);
+  }
+
+  if (net.isIP(host)) {
+    if (isPrivateOrReservedIp(host)) {
+      throw new Error(`Blocked private or loopback IP address: ${host}`);
+    }
+    return parsed;
+  }
+
+  if (!options.skipDns) {
+    let records = [];
+    try {
+      records = await dns.lookup(host, { all: true, verbatim: true });
+    } catch (dnsErr) {
+      throw new Error(`DNS resolution failed for ${host}: ${dnsErr.message}`);
+    }
+    if (!Array.isArray(records) || records.length === 0) {
+      throw new Error(`No DNS records resolved for ${host}`);
+    }
+    for (const rec of records) {
+      if (isPrivateOrReservedIp(rec.address)) {
+        throw new Error(`Blocked private/reserved DNS target (${rec.address}) for ${host}`);
+      }
+    }
+  }
+
+  return parsed;
+}
+
+/**
+ * Fetches an external HTTP(S) resource safely with SSRF checks on every redirect,
+ * response size caps, timeout enforcement, and Content-Type verification.
+ */
+export async function safeFetchExternal(rawUrl, options = {}) {
+  const maxRedirects = options.maxRedirects ?? 4;
+  const maxBytes = options.maxBytes ?? (12 * 1024 * 1024);
+  const timeoutMs = options.timeoutMs ?? 15000;
+  const allowedContentTypes = options.allowedContentTypes || null;
+  const headers = options.headers || {};
+
+  let currentUrl = rawUrl;
+  let finalResponse = null;
+  let finalUrl = rawUrl;
+
+  for (let hop = 0; hop <= maxRedirects; hop++) {
+    const safeUrl = await assertSafeExternalUrl(currentUrl, { skipDns: options.skipDns });
+    finalUrl = safeUrl.href;
+
+    const response = await fetch(finalUrl, {
+      headers,
+      redirect: 'manual',
+      signal: AbortSignal.timeout(timeoutMs)
+    });
+
+    if (response.status >= 300 && response.status < 400) {
+      const loc = response.headers.get('location');
+      if (!loc) {
+        throw new Error(`HTTP ${response.status} redirect missing Location header.`);
+      }
+      if (hop === maxRedirects) {
+        throw new Error(`Exceeded maximum redirect limit (${maxRedirects}).`);
+      }
+      currentUrl = new URL(loc, finalUrl).href;
+      continue;
+    }
+
+    finalResponse = response;
+    break;
+  }
+
+  if (!finalResponse) {
+    throw new Error('Failed to receive HTTP response.');
+  }
+
+  if (finalResponse.status === 304) {
+    return {
+      response: finalResponse,
+      finalUrl,
+      contentType: finalResponse.headers.get('content-type') || '',
+      buffer: Buffer.alloc(0)
+    };
+  }
+
+  const contentType = (finalResponse.headers.get('content-type') || '').toLowerCase();
+  const contentLengthHeader = parseInt(finalResponse.headers.get('content-length') || '0', 10);
+  if (contentLengthHeader > maxBytes) {
+    throw new Error(`Response size (${contentLengthHeader} bytes) exceeds maximum limit (${maxBytes} bytes).`);
+  }
+
+  if (finalResponse.ok && Array.isArray(allowedContentTypes) && allowedContentTypes.length > 0 && contentType) {
+    const matchesAllowed = allowedContentTypes.some(prefix => contentType.includes(prefix.toLowerCase()));
+    if (!matchesAllowed) {
+      throw new Error(`Blocked unexpected Content-Type: ${contentType}`);
+    }
+  }
+
+  const reader = finalResponse.body?.getReader ? finalResponse.body.getReader() : null;
+  let buffer;
+  if (reader) {
+    const chunks = [];
+    let total = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value) {
+        total += value.byteLength;
+        if (total > maxBytes) {
+          try { await reader.cancel(); } catch (_) {}
+          throw new Error(`Streamed response exceeded max limit (${maxBytes} bytes).`);
+        }
+        chunks.push(Buffer.from(value));
+      }
+    }
+    buffer = Buffer.concat(chunks);
+  } else {
+    const arr = await finalResponse.arrayBuffer();
+    if (arr.byteLength > maxBytes) {
+      throw new Error(`Response buffer exceeded max limit (${maxBytes} bytes).`);
+    }
+    buffer = Buffer.from(arr);
+  }
+
+  return {
+    response: finalResponse,
+    finalUrl,
+    contentType,
+    buffer
+  };
 }
 
 // CORS configuration — restrict to configured origins (default: localhost)
@@ -443,15 +660,19 @@ export async function sendAutomatedDeadlineReminders() {
   const webhookUrl = (creds.googleAppsScriptWebhookUrl || '').trim();
 
   const apps = loadTrackedApplications();
-  const nowMs = Date.now();
+  const istToday = getIstTodayIso();
+  const istTodayMs = Date.parse(`${istToday}T00:00:00+05:30`);
   const urgentApps = [];
 
   for (const app of apps) {
     if (!app.deadline) continue;
-    const deadlineMs = new Date(app.deadline).getTime();
+    const deadlineIso = String(app.deadline).slice(0, 10);
+    const deadlineMs = /^\d{4}-\d{2}-\d{2}$/.test(deadlineIso)
+      ? Date.parse(`${deadlineIso}T23:59:59+05:30`)
+      : new Date(app.deadline).getTime();
     if (isNaN(deadlineMs)) continue;
 
-    const diffDays = Math.ceil((deadlineMs - nowMs) / (1000 * 60 * 60 * 24));
+    const diffDays = Math.floor((deadlineMs - istTodayMs) / (1000 * 60 * 60 * 24));
     if (diffDays >= 0 && diffDays <= 7) {
       urgentApps.push({ ...app, diffDays });
     }
@@ -520,6 +741,230 @@ export async function sendAutomatedDeadlineReminders() {
   };
 }
 
+export const EXPIRED_VACANCIES_FILE = path.join(ROOT_DIR, 'data', 'expired_vacancies.json');
+export const NOTIFIED_LEDGER_FILE = path.join(ROOT_DIR, 'data', 'notified-ledger.json');
+
+export function normalizeAdvtNumber(advt = '') {
+  return String(advt || '')
+    .toUpperCase()
+    .replace(/^(?:ADVT|ADVERTISEMENT|NOTICE|REF|REFERENCE|CIRCULAR)\.?\s*(?:NO\.?|NUMBER)?[\s:.\-]*/i, '')
+    .replace(/[^A-Z0-9]/g, '');
+}
+
+function titleTokenSet(title = '') {
+  return new Set(
+    String(title || '')
+      .toLowerCase()
+      .replace(/^(corrigendum|addendum|extension|revised|notice)\b[:\-\s]*/i, '')
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .split(/\s+/)
+      .filter(w => w.length >= 3 && !/^(the|for|and|post|posts|recruitment|vacancy|date|last|extended|till)$/i.test(w))
+  );
+}
+
+function tokenJaccard(setA, setB) {
+  if (!setA.size || !setB.size) return 0;
+  let inter = 0;
+  for (const t of setA) if (setB.has(t)) inter++;
+  const union = setA.size + setB.size - inter;
+  return union > 0 ? inter / union : 0;
+}
+
+export function loadExpiredVacanciesArchive() {
+  try {
+    if (fs.existsSync(EXPIRED_VACANCIES_FILE)) {
+      return JSON.parse(fs.readFileSync(EXPIRED_VACANCIES_FILE, 'utf8') || '[]');
+    }
+  } catch (_) {}
+  return [];
+}
+
+export function appendToExpiredArchive(expiredItems = []) {
+  if (!Array.isArray(expiredItems) || expiredItems.length === 0) return 0;
+  try {
+    const existing = loadExpiredVacanciesArchive();
+    const map = new Map();
+    existing.forEach(item => { if (item?.id) map.set(item.id, item); });
+    const archivedAt = new Date().toISOString();
+    let added = 0;
+    expiredItems.forEach(item => {
+      if (!item?.id) return;
+      if (!map.has(item.id)) added++;
+      map.set(item.id, { ...item, archivedAt });
+    });
+    const list = Array.from(map.values()).slice(-500);
+    const dir = path.dirname(EXPIRED_VACANCIES_FILE);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(EXPIRED_VACANCIES_FILE, JSON.stringify(list, null, 2), 'utf8');
+    return added;
+  } catch (err) {
+    console.warn('Expired archive write warning:', err.message);
+    return 0;
+  }
+}
+
+/**
+ * Reconciles scraped notices with existing active records:
+ * 1. Archives expired items into data/expired_vacancies.json using Asia/Kolkata (IST) today.
+ * 2. Links corrigenda/date extensions onto matching parent vacancies, stores versionHistory[],
+ *    and records newly extended deadlines for alert dispatch.
+ */
+export function reconcileVacanciesAndArchive({ incomingVacancies = [], existingLive = [], todayIso = null } = {}) {
+  const istToday = todayIso || getIstTodayIso();
+  const expiredBucket = [];
+  const activeParents = [];
+  const corrigendaQueue = [];
+
+  const isExpiredRecord = (v) => {
+    const closeStr = String(v?.dates?.closingDate || '').slice(0, 10);
+    return Boolean(/^\d{4}-\d{2}-\d{2}$/.test(closeStr) && closeStr < istToday);
+  };
+
+  const isCorrigendumRecord = (v) => Boolean(
+    v?.isCorrigendum ||
+    v?.isExtension ||
+    /\b(corrigendum|addendum|date\s*extended|extension\s*of\s*(?:last\s*)?date|extended\s*till)\b/i.test(v?.title || '')
+  );
+
+  // Merge existing + incoming into working map by ID before parent-corrigendum correlation
+  const mergedById = new Map();
+  for (const v of existingLive) {
+    if (!v || !v.id) continue;
+    if (isExpiredRecord(v)) expiredBucket.push(v);
+    else mergedById.set(v.id, { ...v });
+  }
+  for (const v of incomingVacancies) {
+    if (!v || !v.id) continue;
+    if (isExpiredRecord(v)) {
+      expiredBucket.push(v);
+      mergedById.delete(v.id);
+    } else {
+      const prev = mergedById.get(v.id);
+      mergedById.set(v.id, prev ? { ...prev, ...v, versionHistory: prev.versionHistory || v.versionHistory } : { ...v });
+    }
+  }
+
+  for (const v of mergedById.values()) {
+    if (isCorrigendumRecord(v)) corrigendaQueue.push(v);
+    else activeParents.push(v);
+  }
+
+  const extendedVacancies = [];
+  let mergedCorrigendaCount = 0;
+
+  for (const corr of corrigendaQueue) {
+    const corrAdvt = normalizeAdvtNumber(corr.advertisementNumber);
+    const corrOrg = String(corr.organisation || '').toLowerCase().trim();
+    const corrTokens = titleTokenSet(corr.title);
+
+    const parent = activeParents.find(p => {
+      const pAdvt = normalizeAdvtNumber(p.advertisementNumber);
+      if (corrAdvt && pAdvt && corrAdvt === pAdvt) return true;
+      const pOrg = String(p.organisation || '').toLowerCase().trim();
+      if (corrOrg && pOrg && (pOrg.includes(corrOrg) || corrOrg.includes(pOrg))) {
+        return tokenJaccard(corrTokens, titleTokenSet(p.title)) >= 0.45;
+      }
+      return false;
+    });
+
+    if (parent) {
+      mergedCorrigendaCount++;
+      const prevClose = String(parent.dates?.closingDate || '').slice(0, 10);
+      const corrClose = String(corr.dates?.closingDate || '').slice(0, 10);
+      parent.isCorrigendum = true;
+      parent.versionHistory = Array.isArray(parent.versionHistory) ? parent.versionHistory : [];
+      const historyEntry = {
+        updatedAt: new Date().toISOString(),
+        corrigendumTitle: corr.title,
+        corrigendumUrl: corr.sourceUrl || corr.verification?.officialNoticePdfUrl || '',
+        previousClosingDate: prevClose || null,
+        newClosingDate: corrClose || null
+      };
+      const alreadyRecorded = parent.versionHistory.some(h => h.corrigendumUrl === historyEntry.corrigendumUrl && h.newClosingDate === historyEntry.newClosingDate);
+      if (!alreadyRecorded) {
+        parent.versionHistory.push(historyEntry);
+      }
+      if (/^\d{4}-\d{2}-\d{2}$/.test(corrClose) && (!prevClose || corrClose > prevClose)) {
+        parent.dates = { ...(parent.dates || {}), closingDate: corrClose };
+        parent.isExtension = true;
+        parent.deadlineExtended = true;
+        extendedVacancies.push(parent);
+      }
+    } else {
+      // No parent in live feed yet; retain standalone corrigendum notice
+      activeParents.push(corr);
+    }
+  }
+
+  const archivedCount = appendToExpiredArchive(expiredBucket);
+
+  return {
+    activeVacancies: activeParents,
+    extendedVacancies,
+    archivedCount,
+    mergedCorrigendaCount
+  };
+}
+
+export function loadNotifiedLedger() {
+  try {
+    if (fs.existsSync(NOTIFIED_LEDGER_FILE)) {
+      const raw = JSON.parse(fs.readFileSync(NOTIFIED_LEDGER_FILE, 'utf8') || '{}');
+      return { keys: raw.keys || {} };
+    }
+  } catch (_) {}
+  return { keys: {} };
+}
+
+export function getNotificationFingerprint(v) {
+  const normAdvt = normalizeAdvtNumber(v?.advertisementNumber);
+  const keyBase = normAdvt ? `advt:${normAdvt}` : `id:${v?.id || ''}`;
+  const closeStr = String(v?.dates?.closingDate || 'open').slice(0, 10);
+  return `${keyBase}::${closeStr}`;
+}
+
+export function filterUnnotifiedVacancies(vacancies = [], extendedVacancies = []) {
+  const ledger = loadNotifiedLedger();
+  const extendedIds = new Set(extendedVacancies.map(v => v.id));
+  const pendingNew = [];
+  const pendingExtended = [];
+
+  for (const v of vacancies) {
+    const fp = getNotificationFingerprint(v);
+    if (!ledger.keys[fp]) {
+      if (extendedIds.has(v.id)) pendingExtended.push(v);
+      else pendingNew.push(v);
+    }
+  }
+  return { pendingNew, pendingExtended, ledger };
+}
+
+export function markVacanciesNotified(vacancies = []) {
+  if (!Array.isArray(vacancies) || vacancies.length === 0) return;
+  try {
+    const ledger = loadNotifiedLedger();
+    const nowIso = new Date().toISOString();
+    for (const v of vacancies) {
+      ledger.keys[getNotificationFingerprint(v)] = {
+        id: v.id,
+        title: String(v.title || '').slice(0, 120),
+        closingDate: v.dates?.closingDate || null,
+        notifiedAt: nowIso
+      };
+    }
+    // Cap ledger at latest 1000 entries
+    const entries = Object.entries(ledger.keys);
+    if (entries.length > 1000) {
+      ledger.keys = Object.fromEntries(entries.slice(-1000));
+    }
+    const dir = path.dirname(NOTIFIED_LEDGER_FILE);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(NOTIFIED_LEDGER_FILE, JSON.stringify(ledger, null, 2), 'utf8');
+  } catch (err) {
+    console.warn('Failed updating notified ledger:', err.message);
+  }
+}
+
 export async function runScheduledApexScrape() {
   try {
     const creds = loadStoredCredentials();
@@ -531,33 +976,45 @@ export async function runScheduledApexScrape() {
     const scrapeResult = await ApexPortalScraper.scrapeAllApexPortals({ forceRefresh: false });
 
     if (scrapeResult && scrapeResult.success && Array.isArray(scrapeResult.vacancies) && scrapeResult.vacancies.length > 0) {
-      console.log(`[SCHEDULED APEX SCRAPER] Scraped ${scrapeResult.vacancies.length} vacancies from official apex portals.`);
-      saveStoredLiveVacancies(scrapeResult.vacancies);
+      const existingLive = loadStoredLiveVacancies();
+      const {
+        activeVacancies,
+        extendedVacancies,
+        archivedCount,
+        mergedCorrigendaCount
+      } = reconcileVacanciesAndArchive({
+        incomingVacancies: scrapeResult.vacancies,
+        existingLive
+      });
 
-      // 1. Dispatch Telegram Alert to Candidate (safe HTML mode + plain-text fallback)
-      if (botToken && chatId) {
+      console.log(`[SCHEDULED APEX SCRAPER] Reconciled ${activeVacancies.length} active vacancies (archived ${archivedCount} expired, merged ${mergedCorrigendaCount} corrigenda).`);
+      saveStoredLiveVacancies(activeVacancies);
+
+      // Deduplicated notifications via Notified Ledger
+      const { pendingNew, pendingExtended } = filterUnnotifiedVacancies(activeVacancies, extendedVacancies);
+      const notifyBatch = [...pendingExtended, ...pendingNew];
+
+      // 1. Dispatch Telegram Alert ONLY for newly discovered notices or extended deadlines
+      if (botToken && chatId && notifyBatch.length > 0) {
         try {
-          const activeOpenings = scrapeResult.vacancies.filter(v => {
-            const cd = v.dates?.closingDate ? new Date(v.dates.closingDate) : null;
-            return !cd || cd >= new Date();
-          });
-          const topSamples = (activeOpenings.length > 0 ? activeOpenings : scrapeResult.vacancies).slice(0, 5);
-          const sampleLines = topSamples.map((v, i) =>
-            `<b>${i + 1}. ${escapeTgHtml(v.organisation)}</b>\n` +
-            `📋 <b>${escapeTgHtml(v.title)}</b>\n` +
-            `📅 Deadline: <code>${escapeTgHtml(v.dates?.closingDate || 'Open/Continuous')}</code>\n` +
-            `🔗 <a href="${escapeTgHtml(v.sourceUrl)}">Official Portal Link</a>`
-          ).join('\n\n');
+          const topSamples = notifyBatch.slice(0, 6);
+          const sampleLines = topSamples.map((v, i) => {
+            const tag = v.deadlineExtended ? '🔄 <b>[DEADLINE EXTENDED]</b> ' : '';
+            return `${tag}<b>${i + 1}. ${escapeTgHtml(v.organisation)}</b>\n` +
+              `📋 <b>${escapeTgHtml(v.title)}</b>\n` +
+              `📅 Deadline: <code>${escapeTgHtml(v.dates?.closingDate || 'Open/Continuous')}</code>\n` +
+              `🔗 <a href="${escapeTgHtml(v.sourceUrl)}">Official Portal Link</a>`;
+          }).join('\n\n');
 
-          const alertMsg = `🛰️ <b>Vacancy Radar India — Scheduled Apex Scan</b>\n\n` +
-                           `Discovered <b>${scrapeResult.vacancies.length} live vacancies</b> across monitored official portals.\n\n` +
-                           `<b>Top Verified Openings:</b>\n\n` +
+          const alertMsg = `🛰️ <b>Vacancy Radar India — New &amp; Extended Updates</b>\n\n` +
+                           `🆕 New: <b>${pendingNew.length}</b> • 🔄 Extended: <b>${pendingExtended.length}</b> • Active Total: <b>${activeVacancies.length}</b>\n\n` +
                            `${sampleLines}\n\n` +
                            `🌐 <b>Portal:</b> http://localhost:3001`;
 
           const tgRes = await dispatchTelegramMessageSafe(botToken, chatId, alertMsg, true);
           if (tgRes.sentCount > 0) {
-            console.log(`[SCHEDULED APEX SCRAPER] Telegram alert delivered to ${tgRes.sentCount} target(s).`);
+            markVacanciesNotified(notifyBatch);
+            console.log(`[SCHEDULED APEX SCRAPER] Telegram alert delivered for ${notifyBatch.length} new/extended item(s) to ${tgRes.sentCount} target(s).`);
           }
           if (tgRes.errors.length > 0) {
             console.warn('[SCHEDULED APEX SCRAPER] Telegram delivery warning:', tgRes.errors.join(' | '));
@@ -565,14 +1022,16 @@ export async function runScheduledApexScrape() {
         } catch (tgErr) {
           console.warn('[SCHEDULED APEX SCRAPER] Telegram dispatch notice:', tgErr.message);
         }
+      } else {
+        console.log('[SCHEDULED APEX SCRAPER] No unnotified new/extended notices; duplicate Telegram alert suppressed.');
       }
 
       // 2. Dispatch to Google Apps Script Webhook (for Google Sheets & Gmail alerts)
-      if (webhookUrl) {
+      if (webhookUrl && notifyBatch.length > 0) {
         try {
           const syncPayload = {
             action: 'SYNC_VACANCIES',
-            vacancies: scrapeResult.vacancies,
+            vacancies: activeVacancies,
             email: creds.notificationEmail || 'sagarmc2516@gmail.com'
           };
           if (creds.webhookSecretToken) syncPayload.secretToken = creds.webhookSecretToken;

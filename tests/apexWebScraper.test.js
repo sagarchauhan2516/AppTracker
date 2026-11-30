@@ -185,7 +185,7 @@ runTest('Scraped official vacancies pass VerificationEngine audit as OFFICIALLY_
     officialNoticePdfUrl: 'https://cdac.in/advt.pdf',
     dates: {
       publishedAt: '2026-09-15',
-      closingDate: '2026-11-30'
+      closingDate: new Date(Date.now() + 15 * 86400000).toISOString().slice(0, 10)
     },
     verification: {
       status: 'OFFICIALLY_VERIFIED',

@@ -35,10 +35,13 @@ export class VerificationEngine {
     const uncertainFields = [];
     const confirmedFacts = [];
 
-    // Rule 1: Check Expiry / Closure
+    // Rule 1: Check Expiry / Closure (YYYY-MM-DD deadlines stay active until 23:59:59 IST)
     if (dates.closingDate) {
-      const closeDate = new Date(dates.closingDate);
-      if (closeDate < now) {
+      const closeStr = String(dates.closingDate).trim();
+      const closeDate = /^\d{4}-\d{2}-\d{2}$/.test(closeStr)
+        ? new Date(`${closeStr}T23:59:59+05:30`)
+        : new Date(closeStr);
+      if (!isNaN(closeDate.getTime()) && closeDate < now) {
         return {
           status: VerificationStatus.EXPIRED_CLOSED,
           confidenceScore: 0.99,

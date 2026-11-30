@@ -10,7 +10,9 @@ import {
   checkRateLimit,
   loadStoredProfiles,
   loadStoredLiveVacancies,
-  saveStoredLiveVacancies
+  saveStoredLiveVacancies,
+  assertSafeExternalUrl,
+  reconcileVacanciesAndArchive
 } from '../context.js';
 import {
   ApexPortalScraper,
@@ -18,20 +20,26 @@ import {
 } from '../scrapers/apexPortalScraper.js';
 
 export async function handleScraperRoutes(req, res, reqPath) {
-  // 1a. Get Cached Live Apex Vacancies
+  // 1a. Get Cached Live Apex Vacancies (always reconciled against IST expiry)
   if (reqPath === '/api/scrapers/live-vacancies' && req.method === 'GET') {
     try {
-      let vacancies = loadStoredLiveVacancies();
-      // If none cached on disk yet, scrape now
-      if (!Array.isArray(vacancies) || vacancies.length === 0) {
+      let raw = loadStoredLiveVacancies();
+      if (!Array.isArray(raw) || raw.length === 0) {
         const scrapeRes = await ApexPortalScraper.scrapeAllApexPortals({ forceRefresh: false });
-        vacancies = scrapeRes.vacancies || [];
-        if (vacancies.length > 0) saveStoredLiveVacancies(vacancies);
+        raw = scrapeRes.vacancies || [];
+      }
+      const { activeVacancies, archivedCount } = reconcileVacanciesAndArchive({
+        incomingVacancies: [],
+        existingLive: raw
+      });
+      if (archivedCount > 0 || activeVacancies.length !== raw.length) {
+        saveStoredLiveVacancies(activeVacancies);
       }
       sendJson(res, 200, {
         success: true,
-        count: vacancies.length,
-        vacancies,
+        count: activeVacancies.length,
+        archivedCount,
+        vacancies: activeVacancies,
         timestamp: new Date().toISOString()
       });
     } catch (err) {
@@ -118,6 +126,17 @@ export async function handleScraperRoutes(req, res, reqPath) {
       if (!portalTarget) {
         sendJson(res, 400, { success: false, error: 'Portal target (id, domain, or url) is required.' });
         return true;
+      }
+
+      // SSRF protection whenever candidate submits a domain or URL instead of a known portal ID
+      const isKnownId = MONITORED_APEX_SCRAPERS.some(s => s.id === portalTarget.toLowerCase() || s.shortName.toLowerCase() === portalTarget.toLowerCase());
+      if (!isKnownId && (portalTarget.includes('://') || portalTarget.includes('.') || portalTarget.includes(':'))) {
+        try {
+          await assertSafeExternalUrl(portalTarget);
+        } catch (secErr) {
+          sendJson(res, 400, { success: false, error: secErr.message });
+          return true;
+        }
       }
 
       const result = await ApexPortalScraper.scrapeSinglePortal(portalTarget);

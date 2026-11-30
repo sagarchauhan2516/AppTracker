@@ -7,13 +7,14 @@ import {
   savePdfCache,
   extractTextFromPdfBuffer,
   decryptCdacPayload,
-  saveLearnedSource
+  saveLearnedSource,
+  safeFetchExternal
 } from '../context.js';
 import { GovernmentPdfParser } from '../../js/engine/pdfExtractionEngine.js';
 import { PageDiffEngine } from '../../js/engine/pageDiffEngine.js';
 
 export async function handlePdfRoutes(req, res, reqPath) {
-  // Phase 3: Server-side PDF extraction & caching
+  // Phase 3: Server-side PDF extraction & caching (SSRF hardened)
   if (reqPath === '/api/extract-pdf' && req.method === 'POST') {
     const clientKey = `${req.socket?.remoteAddress || 'local'}:extract-pdf`;
     if (!checkRateLimit(clientKey, 30, 60000)) {
@@ -27,15 +28,28 @@ export async function handlePdfRoutes(req, res, reqPath) {
 
       if (body.base64) {
         buffer = Buffer.from(body.base64, 'base64');
+        if (buffer.byteLength > 15 * 1024 * 1024) {
+          sendJson(res, 400, { success: false, error: 'Base64 PDF exceeds 15 MB limit.' });
+          return true;
+        }
       } else if (targetPdfUrl) {
-        const response = await fetch(targetPdfUrl, {
-          headers: {
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-            'Accept': 'application/pdf,*/*'
-          },
-          signal: AbortSignal.timeout(25000)
-        });
+        let fetched;
+        try {
+          fetched = await safeFetchExternal(targetPdfUrl, {
+            timeoutMs: 25000,
+            maxBytes: 15 * 1024 * 1024,
+            allowedContentTypes: ['application/pdf', 'application/octet-stream'],
+            headers: {
+              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+              'Accept': 'application/pdf,*/*'
+            }
+          });
+        } catch (secErr) {
+          sendJson(res, 400, { success: false, error: secErr.message });
+          return true;
+        }
 
+        const { response, buffer: fetchedBuf } = fetched;
         if (!response.ok) {
           sendJson(res, 200, {
             success: false,
@@ -43,9 +57,7 @@ export async function handlePdfRoutes(req, res, reqPath) {
           });
           return true;
         }
-
-        const arrayBuf = await response.arrayBuffer();
-        buffer = Buffer.from(arrayBuf);
+        buffer = fetchedBuf;
       } else {
         sendJson(res, 400, { success: false, error: 'Either pdfUrl or base64 is required.' });
         return true;
@@ -87,7 +99,7 @@ export async function handlePdfRoutes(req, res, reqPath) {
     return true;
   }
 
-  // Phase 3: Deterministic page-diff discovery
+  // Phase 3: Deterministic page-diff discovery (SSRF hardened)
   if (reqPath === '/api/diff-pages' && req.method === 'POST') {
     try {
       const body = await readRequestBody(req);
@@ -98,22 +110,31 @@ export async function handlePdfRoutes(req, res, reqPath) {
       }
 
       const headers = {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
         'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
       };
       if (body.lastETag) headers['If-None-Match'] = body.lastETag;
       if (body.lastModified) headers['If-Modified-Since'] = body.lastModified;
 
       const t0 = Date.now();
-      const response = await fetch(portalUrl, {
-        headers,
-        signal: AbortSignal.timeout(18000)
-      });
+      let fetched;
+      try {
+        fetched = await safeFetchExternal(portalUrl, {
+          timeoutMs: 18000,
+          maxBytes: 6 * 1024 * 1024,
+          allowedContentTypes: ['text/html', 'application/xhtml+xml', 'text/plain', 'application/xml', 'text/xml'],
+          headers
+        });
+      } catch (secErr) {
+        sendJson(res, 400, { success: false, error: secErr.message });
+        return true;
+      }
 
+      const { response, finalUrl, buffer } = fetched;
       if (response.status === 304) {
         sendJson(res, 200, {
           success: true,
-          portalUrl,
+          portalUrl: finalUrl,
           notModified: true,
           latencyMs: Date.now() - t0,
           message: 'HTTP 304 Not Modified. No content changed since last crawl.'
@@ -124,23 +145,23 @@ export async function handlePdfRoutes(req, res, reqPath) {
       if (!response.ok) {
         sendJson(res, 200, {
           success: false,
-          portalUrl,
+          portalUrl: finalUrl,
           status: response.status,
           error: `HTTP ${response.status}: ${response.statusText}`
         });
         return true;
       }
 
-      const html = await response.text();
+      const html = buffer.toString('utf8');
       const eTag = response.headers.get('etag') || '';
       const lastModified = response.headers.get('last-modified') || '';
 
-      const noticeLinks = PageDiffEngine.extractNoticeLinks(html, portalUrl);
+      const noticeLinks = PageDiffEngine.extractNoticeLinks(html, finalUrl);
       const diffResult = PageDiffEngine.diffNotices(noticeLinks, body.previousSnapshot || {});
 
       sendJson(res, 200, {
         success: true,
-        portalUrl,
+        portalUrl: finalUrl,
         notModified: false,
         latencyMs: Date.now() - t0,
         eTag,

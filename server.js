@@ -75,8 +75,9 @@ const server = http.createServer(async (req, res) => {
 });
 
 function startServer(port) {
-  server.listen(port, () => {
-    console.log(`Vacancy Radar India portal running at: http://localhost:${port}`);
+  const bindHost = process.env.HOST || '127.0.0.1';
+  server.listen(port, bindHost, () => {
+    console.log(`Vacancy Radar India portal running at: http://localhost:${port} (bound to ${bindHost})`);
     // Start automated recurring deadline reminder & apex scraper daemon
     setTimeout(() => {
       sendAutomatedDeadlineReminders().catch(err => console.warn('Reminder daemon startup err:', err.message));

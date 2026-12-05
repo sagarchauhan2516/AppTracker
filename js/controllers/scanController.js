@@ -11,6 +11,38 @@ import { SourceRegistryService } from '../services/sourceRegistryService.js';
 import { VerificationEngine } from '../engine/verificationEngine.js';
 import { MatchingEngine } from '../engine/matchingEngine.js';
 
+function buildClientRoleNotificationContext(activeProfile) {
+  const name = String(activeProfile?.name || 'Digital Forensics & Incident Response (DFIR)').trim();
+  const roles = Array.isArray(activeProfile?.roles) && activeProfile.roles.length > 0
+    ? activeProfile.roles.map(r => String(r || '').trim()).filter(Boolean)
+    : ['Digital Forensics Examiner', 'Cyber Forensics Analyst'];
+  const rolesSummary = roles.slice(0, 4).join(', ') + (roles.length > 4 ? ` (+${roles.length - 4} more)` : '');
+  return { name, roles, rolesSummary };
+}
+
+function buildRoleTaggedTelegramMessage(heading, countLine, items, activeProfile) {
+  const roleCtx = buildClientRoleNotificationContext(activeProfile);
+  const sampleLines = items.slice(0, 4).map((v, i) => {
+    const title = String(v.title || '');
+    const lower = `${title} ${v.description || ''}`.toLowerCase();
+    const matchedRole = roleCtx.roles.find(r =>
+      r.toLowerCase().split(/\s+/).some(w => w.length >= 4 && !/^(analyst|officer|specialist|engineer|scientist|consultant)$/i.test(w) && lower.includes(w))
+    ) || roleCtx.roles[0] || roleCtx.name;
+    return `*${i + 1}. ${v.organisation || 'Government Apex Body'}*\n` +
+      `📋 *${title}*\n` +
+      `👔 _Matched Role: ${matchedRole}_\n` +
+      `📅 Deadline: \`${v.dates?.closingDate || 'Open'}\`\n` +
+      `🔗 [Official Link](${v.sourceUrl})`;
+  }).join('\n\n');
+
+  return `🛰️ *${heading}*\n` +
+    `🎯 *Portal Profile:* ${roleCtx.name}\n` +
+    `👔 *Notified For Role(s):* ${roleCtx.rolesSummary}\n\n` +
+    `${countLine}\n\n` +
+    `${sampleLines}\n\n` +
+    `🛡️ _Automated Official Circular Alert — Vacancy Radar India_`;
+}
+
 export async function hydratePersistentCredentials(app) {
     try {
       const res = await fetch('/api/credentials');
@@ -93,7 +125,10 @@ export async function hydratePersistentCredentials(app) {
           }
           if (creds.notificationEmail && (!activeProfile.scheduleSettings.emailAddress || activeProfile.scheduleSettings.emailAddress === 'candidate@dfir-india.org')) {
             activeProfile.scheduleSettings.emailAddress = creds.notificationEmail;
-            activeProfile.scheduleSettings.notificationEmails = [creds.notificationEmail];
+            activeProfile.scheduleSettings.notificationEmails = creds.notificationEmail
+              .split(/[,;]+/)
+              .map(e => e.trim())
+              .filter(e => e && e.includes('@'));
             profileChanged = true;
           }
           if (profileChanged) {
@@ -616,12 +651,20 @@ export async function handleManualScan(app) {
       if (webhookUrl && newCount > 0) {
         try {
           const allVacancies = storageService.getVacancies();
+          const roleCtx = buildClientRoleNotificationContext(activeProfile);
+          const recipientEmail = activeProfile.scheduleSettings?.emailAddress || providerConfig?.notificationEmail || 'sagarmc2516@gmail.com';
           const syncRes = await fetch('/api/sync-webhook', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               url: webhookUrl,
-              payload: { action: 'SYNC_VACANCIES', vacancies: allVacancies }
+              payload: {
+                action: 'SYNC_VACANCIES',
+                vacancies: allVacancies,
+                email: recipientEmail,
+                sendEmailOnNew: true,
+                profile: { name: roleCtx.name, roles: roleCtx.roles }
+              }
             })
           });
           const syncData = await syncRes.json();
@@ -645,20 +688,18 @@ export async function handleManualScan(app) {
           const tgToken = providerConfig?.telegramBotToken || '8846559143:AAEqSPXMqF6ZY-pUM4NpgT9zT8KmMlf-adg';
           const tgChat = activeProfile.scheduleSettings?.telegramChatId || providerConfig?.telegramChatId || '5451190370';
           if (tgChat) {
-            const topSamples = discoveredLeads.slice(0, 4);
-            const sampleLines = topSamples.map((v, i) =>
-              `*${i + 1}. ${v.organisation || 'Government Apex Body'}*\n` +
-              `📋 *${v.title}*\n` +
-              `📅 Deadline: \`${v.dates?.closingDate || 'Open'}\`\n` +
-              `🔗 [Official Source](${v.sourceUrl})`
-            ).join('\n\n');
-
-            const alertMsg = `🛰️ *Vacancy Radar India — Live Scan Discovery*\n\n` +
-                             `✅ Discovered *+${newCount} new government opportunities*!\n` +
-                             `🛡️ Verified: *${verifiedCount}*\n\n` +
-                             `*Top Openings:*\n\n` +
-                             `${sampleLines}\n\n` +
-                             `🌐 *View Portal:* http://localhost:3001`;
+            const prioritizedLeads = [...discoveredLeads].sort((a, b) => {
+              const aVer = a.verification?.status === 'OFFICIALLY_VERIFIED' ? 2 : (a.verification?.status === 'CROSS_CHECKED' ? 1 : 0);
+              const bVer = b.verification?.status === 'OFFICIALLY_VERIFIED' ? 2 : (b.verification?.status === 'CROSS_CHECKED' ? 1 : 0);
+              if (bVer !== aVer) return bVer - aVer;
+              return (b.matchAnalysis?.overallScore || 0) - (a.matchAnalysis?.overallScore || 0);
+            });
+            const alertMsg = buildRoleTaggedTelegramMessage(
+              'Vacancy Radar India — Live Scan Discovery',
+              `✅ Discovered *+${newCount} new government opportunities*!\n🛡️ Verified: *${verifiedCount}*`,
+              prioritizedLeads,
+              activeProfile
+            );
 
             await fetch('/api/send-telegram', {
               method: 'POST',
@@ -666,7 +707,9 @@ export async function handleManualScan(app) {
               body: JSON.stringify({
                 botToken: tgToken,
                 chatId: tgChat,
-                message: alertMsg
+                message: alertMsg,
+                includeShowAllButton: true,
+                totalVacancyCount: storageService.getVacancies().length
               })
             });
           }
@@ -875,15 +918,18 @@ export async function handleApexScrapeOnly(app) {
     if (webhookUrl && newCount > 0) {
       try {
         const allVacancies = storageService.getVacancies();
+        const roleCtx = buildClientRoleNotificationContext(activeProfile);
         await fetch('/api/sync-webhook', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             url: webhookUrl,
-            payload: { 
-              action: 'SYNC_VACANCIES', 
+            payload: {
+              action: 'SYNC_VACANCIES',
               vacancies: allVacancies,
-              email: activeProfile.scheduleSettings?.emailAddress || 'sagarmc2516@gmail.com'
+              email: activeProfile.scheduleSettings?.emailAddress || providerConfig?.notificationEmail || 'sagarmc2516@gmail.com',
+              sendEmailOnNew: true,
+              profile: { name: roleCtx.name, roles: roleCtx.roles }
             }
           })
         });
@@ -896,20 +942,12 @@ export async function handleApexScrapeOnly(app) {
         const tgToken = providerConfig?.telegramBotToken || '8846559143:AAEqSPXMqF6ZY-pUM4NpgT9zT8KmMlf-adg';
         const tgChat = activeProfile.scheduleSettings?.telegramChatId || providerConfig?.telegramChatId || '5451190370';
         if (tgChat) {
-          const topSamples = scrapedVacancies.slice(0, 4);
-          const sampleLines = topSamples.map((v, i) =>
-            `*${i + 1}. ${v.organisation}*\n` +
-            `📋 *${v.title}*\n` +
-            `📅 Deadline: \`${v.dates?.closingDate || 'Open'}\`\n` +
-            `🔗 [Official Portal](${v.sourceUrl})`
-          ).join('\n\n');
-
-          const alertMsg = `🛰️ *Vacancy Radar India — Apex Scraper Live Alert*\n\n` +
-                           `✅ Discovered *+${newCount} newly verified government vacancies*!\n` +
-                           `🛡️ Officially Verified: *${verifiedCount}*\n\n` +
-                           `*Top Recent Openings:*\n\n` +
-                           `${sampleLines}\n\n` +
-                           `🌐 *View All:* http://localhost:3001`;
+          const alertMsg = buildRoleTaggedTelegramMessage(
+            'Vacancy Radar India — Apex Scraper Live Alert',
+            `✅ Discovered *+${newCount} newly verified government vacancies*!\n🛡️ Officially Verified: *${verifiedCount}*`,
+            scrapedVacancies,
+            activeProfile
+          );
 
           await fetch('/api/send-telegram', {
             method: 'POST',
@@ -917,7 +955,9 @@ export async function handleApexScrapeOnly(app) {
             body: JSON.stringify({
               botToken: tgToken,
               chatId: tgChat,
-              message: alertMsg
+              message: alertMsg,
+              includeShowAllButton: true,
+              totalVacancyCount: storageService.getVacancies().length
             })
           });
         }

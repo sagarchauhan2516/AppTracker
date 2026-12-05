@@ -36,6 +36,7 @@ jobs:
           WEBHOOK_SECRET_TOKEN: ${{ secrets.WEBHOOK_SECRET_TOKEN }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          OWNER_ACTION_EMAIL: ${{ secrets.OWNER_ACTION_EMAIL || 'sagarmc2516@gmail.com' }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           CDAC_CAREERS_KEY: ${{ secrets.CDAC_CAREERS_KEY }}
           NODE_TLS_REJECT_UNAUTHORIZED: '0'

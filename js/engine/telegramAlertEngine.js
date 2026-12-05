@@ -51,7 +51,11 @@ export class TelegramAlertEngine {
 
     let msg = `🛰️ *VACANCY RADAR INDIA — DAILY DIGEST*\n📅 ${dateStr}\n`;
     if (profile.name) {
-      msg += `👤 Profile: *${profile.name}*\n`;
+      msg += `🎯 *Portal Profile:* ${profile.name}\n`;
+    }
+    if (Array.isArray(profile.roles) && profile.roles.length > 0) {
+      const roleSummary = profile.roles.slice(0, 4).join(', ') + (profile.roles.length > 4 ? ` (+${profile.roles.length - 4} more)` : '');
+      msg += `👔 *Notified For Role(s):* ${roleSummary}\n`;
     }
     msg += `------------------------------------\n\n`;
 
@@ -99,19 +103,25 @@ export class TelegramAlertEngine {
       }
     }
 
-    msg += `🌐 *App Tracker Portal:* [Open Dashboard](https://github.com/sagarchauhan2516/AppTracker)\n`;
+    msg += `🛡️ _Automated Official Circular Alert — Vacancy Radar India_\n`;
     return msg;
   }
 
   /**
    * Formats an instant critical alert message for a single vacancy (e.g. immediate corrigendum).
    */
-  static formatInstantAlert(vacancy, alertReason = 'CORRIGENDUM_ISSUED') {
+  static formatInstantAlert(vacancy, alertReason = 'CORRIGENDUM_ISSUED', profile = null) {
     const isCorrigendum = alertReason === 'CORRIGENDUM_ISSUED';
     const icon = isCorrigendum ? '📜' : '⏳';
     const title = isCorrigendum ? 'CORRIGENDUM ISSUED' : 'URGENT: CLOSING IN < 24 HOURS';
 
     let msg = `${icon} *VACANCY RADAR ALERT: ${title}*\n\n`;
+    if (profile?.name) {
+      msg += `🎯 *Portal Profile:* ${profile.name}\n`;
+    }
+    if (Array.isArray(profile?.roles) && profile.roles.length > 0) {
+      msg += `👔 *Notified For Role(s):* ${profile.roles.slice(0, 4).join(', ')}\n`;
+    }
     msg += `📌 *Position:* ${vacancy.title}\n`;
     msg += `🏢 *Organisation:* ${vacancy.organisation || 'Government / Apex Body'}\n`;
     if (vacancy.advertisementNumber) {

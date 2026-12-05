@@ -1,252 +1,10 @@
 [
   {
-    "id": "profile-software-engineer",
-    "name": "Software Engineering & Full Stack Developer",
-    "isActive": false,
-    "createdAt": "2026-10-15T12:00:00Z",
-    "updatedAt": "2026-11-14T05:56:20.725Z",
-    "roles": [
-      "Software Engineer",
-      "Full Stack Developer",
-      "Backend Engineer",
-      "Frontend Developer",
-      "Project Engineer (Software Systems)",
-      "Scientist / Engineer (Computer Science)",
-      "Technical Officer (IT / Software)"
-    ],
-    "keywords": [
-      "Python",
-      "Node.js",
-      "React.js",
-      "TypeScript",
-      "Java Spring Boot",
-      "PostgreSQL",
-      "REST APIs",
-      "Microservices",
-      "Docker",
-      "Git",
-      "System Design",
-      "Data Structures & Algorithms"
-    ],
-    "education": {
-      "degreeLevel": "B.E. / B.Tech / M.C.A.",
-      "eligibleBranches": [
-        "Computer Science & Engineering",
-        "Computer Engineering",
-        "Information Technology",
-        "Electronics & Telecommunication"
-      ],
-      "aggregateMarksPct": 60,
-      "cgpa": 7
-    },
-    "experience": {
-      "minYears": 0,
-      "maxYears": 5,
-      "currentRole": "Software Developer",
-      "priorExperienceMonths": 24
-    },
-    "demographics": {
-      "age": 26,
-      "category": "General / Unreserved",
-      "applicableAgeRelaxations": false
-    },
-    "sectors": [
-      "Central Government",
-      "State Government",
-      "Public Sector Undertaking (PSU)",
-      "Autonomous Govt Institution",
-      "Private Sector"
-    ],
-    "employmentTypes": [
-      "Permanent",
-      "Contractual",
-      "Full Time"
-    ],
-    "locations": {
-      "allIndia": true,
-      "preferredStates": [
-        "Delhi NCR",
-        "Karnataka",
-        "Maharashtra",
-        "Telangana"
-      ],
-      "allowRemote": true
-    },
-    "salary": {
-      "minAnnualInr": 600000,
-      "acceptNotDisclosed": true
-    },
-    "verificationFilter": "ALL",
-    "alertFrequency": "DAILY_THRICE",
-    "deadlineReminderDays": [
-      7,
-      3,
-      1
-    ],
-    "targetFocus": {
-      "enabled": false,
-      "mode": "PRIORITY_BOOST",
-      "targetDomains": [
-        "cdac.in",
-        "nic.in",
-        "stpi.in",
-        "cris.org.in",
-        "isro.gov.in",
-        "drdo.gov.in",
-        "bel-india.in",
-        "tcs.com",
-        "infosys.com"
-      ],
-      "targetOrganisations": [
-        "C-DAC",
-        "NIC",
-        "CRIS",
-        "ISRO",
-        "DRDO",
-        "BEL"
-      ]
-    },
-    "scheduleSettings": {
-      "preset": "THRICE_DAILY",
-      "hours": [
-        "08:00",
-        "14:00",
-        "20:00"
-      ],
-      "emailAddress": "sagarmc2516@gmail.com",
-      "notificationEmails": [
-        "sagarmc2516@gmail.com"
-      ],
-      "emailAlertsEnabled": true,
-      "deadlineLeadDays": 7,
-      "telegramChatId": "5451190370",
-      "telegramAlertsEnabled": true
-    }
-  },
-  {
-    "id": "profile-data-ai",
-    "name": "Data Science, Machine Learning & AI Specialist",
-    "isActive": false,
-    "createdAt": "2026-10-15T12:00:00Z",
-    "updatedAt": "2026-10-15T12:00:00Z",
-    "roles": [
-      "Data Scientist",
-      "Machine Learning Engineer",
-      "AI Research Engineer",
-      "Project Scientist (AI / ML)",
-      "Data Analyst",
-      "NLP / Computer Vision Specialist"
-    ],
-    "keywords": [
-      "Machine Learning",
-      "Deep Learning",
-      "Python",
-      "PyTorch",
-      "TensorFlow",
-      "NLP",
-      "Generative AI / LLMs",
-      "SQL",
-      "Pandas & NumPy",
-      "Computer Vision",
-      "Data Pipelines"
-    ],
-    "education": {
-      "degreeLevel": "B.E. / B.Tech / M.Tech / M.Sc Statistics",
-      "eligibleBranches": [
-        "Computer Science & Engineering",
-        "Artificial Intelligence & Data Science",
-        "Mathematics & Computing"
-      ],
-      "aggregateMarksPct": 65,
-      "cgpa": 7.2
-    },
-    "experience": {
-      "minYears": 1,
-      "maxYears": 4,
-      "currentRole": "Data Scientist",
-      "priorExperienceMonths": 20
-    },
-    "demographics": {
-      "age": 26,
-      "category": "General / Unreserved",
-      "applicableAgeRelaxations": false
-    },
-    "sectors": [
-      "Central Government",
-      "State Government",
-      "Public Sector Undertaking (PSU)",
-      "Autonomous Govt Institution",
-      "Private Sector",
-      "Academic / Research Institute"
-    ],
-    "employmentTypes": [
-      "Permanent",
-      "Contractual",
-      "Full Time"
-    ],
-    "locations": {
-      "allIndia": true,
-      "preferredStates": [
-        "Delhi NCR",
-        "Karnataka",
-        "Maharashtra",
-        "Telangana"
-      ],
-      "allowRemote": true
-    },
-    "salary": {
-      "minAnnualInr": 700000,
-      "acceptNotDisclosed": true
-    },
-    "verificationFilter": "ALL",
-    "alertFrequency": "DAILY_THRICE",
-    "deadlineReminderDays": [
-      7,
-      3,
-      1
-    ],
-    "targetFocus": {
-      "enabled": false,
-      "mode": "PRIORITY_BOOST",
-      "targetDomains": [
-        "cdac.in",
-        "drdo.gov.in",
-        "nic.in",
-        "isro.gov.in",
-        "csir.res.in",
-        "iitm.ac.in"
-      ],
-      "targetOrganisations": [
-        "C-DAC AI Group",
-        "DRDO CAIR",
-        "NIC AI CoE",
-        "ISRO"
-      ]
-    },
-    "scheduleSettings": {
-      "emailAddress": "sagarmc2516@gmail.com",
-      "notificationEmails": [
-        "sagarmc2516@gmail.com"
-      ],
-      "emailAlertsEnabled": true,
-      "telegramChatId": "5451190370",
-      "telegramAlertsEnabled": true,
-      "deadlineLeadDays": 7,
-      "preset": "DAILY_THRICE",
-      "hours": [
-        8,
-        14,
-        20
-      ],
-      "autoSyncGoogleSheets": true
-    }
-  },
-  {
     "id": "profile-primary-dfir",
     "name": "Digital Forensics & Incident Response (DFIR)",
     "isActive": true,
     "createdAt": "2026-10-15T12:00:00Z",
-    "updatedAt": "2026-11-17T05:27:14.667Z",
+    "updatedAt": "2026-12-05T09:36:02.093Z",
     "roles": [
       "Digital Forensics Examiner",
       "Cyber Forensics Analyst",
@@ -288,13 +46,18 @@
         "Information Technology",
         "Cyber Security",
         "Digital Forensics & Information Security"
-      ]
+      ],
+      "aggregateMarksPct": 60
     },
     "experience": {
-      "minYears": 1
+      "minYears": 0,
+      "maxYears": 5,
+      "currentRole": ""
     },
     "demographics": {
-      "category": "UR"
+      "age": 25,
+      "category": "General / Unreserved",
+      "applicableAgeRelaxations": false
     },
     "sectors": [
       "Central Government",
@@ -313,22 +76,14 @@
     ],
     "locations": {
       "allIndia": true,
+      "allowRemote": true,
       "preferredStates": [
         "Maharashtra",
         "Delhi NCR",
         "Karnataka",
         "Gujarat",
         "Telangana"
-      ],
-      "preferredCities": [
-        "Pune",
-        "Mumbai",
-        "New Delhi",
-        "Bengaluru",
-        "Hyderabad",
-        "Gandhinagar"
-      ],
-      "allowRemote": true
+      ]
     },
     "salary": {
       "minAnnualInr": 600000,
@@ -353,11 +108,7 @@
         "nfsu.ac.in",
         "nielit.gov.in"
       ],
-      "targetOrganisations": [
-        "Centre for Development of Advanced Computing (C-DAC)",
-        "Union Public Service Commission (UPSC)",
-        "National Forensic Sciences University (NFSU)"
-      ],
+      "targetOrganisations": [],
       "websites": [
         "cdac.in",
         "upsc.gov.in",
@@ -369,22 +120,24 @@
       ]
     },
     "scheduleSettings": {
-      "emailAddress": "sagarmc2516@gmail.com",
+      "preset": "THRICE_DAILY",
+      "hours": [
+        "08:00",
+        "14:00",
+        "20:00"
+      ],
+      "emailAddress": "sagarmc2516@gmail.com, sasolanki03@gmail.com, shivanisolanki352005@gmail.com",
       "notificationEmails": [
-        "sagarmc2516@gmail.com"
+        "sagarmc2516@gmail.com",
+        "sasolanki03@gmail.com",
+        "shivanisolanki352005@gmail.com"
       ],
       "emailAlertsEnabled": true,
-      "telegramChatId": "5451190370",
-      "telegramAlertsEnabled": true,
       "deadlineLeadDays": 7,
-      "preset": "DAILY_THRICE",
-      "hours": [
-        8,
-        14,
-        20
-      ],
-      "autoSyncGoogleSheets": true
+      "telegramChatId": "5451190370, 5792720626",
+      "telegramAlertsEnabled": true
     },
+    "emailRecipient": "sagarmc2516@gmail.com, sasolanki03@gmail.com, shivanisolanki352005@gmail.com",
     "customFields": [
       {
         "key": "Notice Period",
@@ -404,126 +157,14 @@
       "Walk-in Only",
       "Non-Technical Data Entry"
     ],
-    "candidateName": "Sagar Chauhan",
-    "emailRecipient": "sagarmc2516@gmail.com"
-  },
-  {
-    "id": "profile-cloud-devops",
-    "name": "Cloud Solutions, DevOps & Infrastructure",
-    "isActive": false,
-    "createdAt": "2026-10-15T12:00:00Z",
-    "updatedAt": "2026-10-15T12:00:00Z",
-    "roles": [
-      "DevOps Engineer",
-      "Cloud Infrastructure Specialist",
-      "Site Reliability Engineer (SRE)",
-      "System Administrator (Cloud / Linux)",
-      "Platform Engineer"
-    ],
-    "keywords": [
-      "Amazon Web Services (AWS)",
-      "Microsoft Azure",
-      "Docker",
-      "Kubernetes (K8s)",
-      "CI/CD Pipelines",
-      "Terraform",
-      "Linux Administration",
-      "Prometheus",
-      "Grafana",
-      "Ansible"
-    ],
-    "education": {
-      "degreeLevel": "B.E. / B.Tech / B.Sc IT",
-      "eligibleBranches": [
-        "Computer Science",
-        "Information Technology",
-        "Electronics"
-      ],
-      "aggregateMarksPct": 60,
-      "cgpa": 6.8
-    },
-    "experience": {
-      "minYears": 1,
-      "maxYears": 5,
-      "currentRole": "DevOps Engineer",
-      "priorExperienceMonths": 24
-    },
-    "demographics": {
-      "age": 26,
-      "category": "General / Unreserved",
-      "applicableAgeRelaxations": false
-    },
-    "sectors": [
-      "Central Government",
-      "State Government",
-      "Public Sector Undertaking (PSU)",
-      "Private Sector"
-    ],
-    "employmentTypes": [
-      "Permanent",
-      "Contractual",
-      "Full Time"
-    ],
-    "locations": {
-      "allIndia": true,
-      "preferredStates": [
-        "Delhi NCR",
-        "Karnataka",
-        "Maharashtra"
-      ],
-      "allowRemote": true
-    },
-    "salary": {
-      "minAnnualInr": 650000,
-      "acceptNotDisclosed": true
-    },
-    "verificationFilter": "ALL",
-    "alertFrequency": "DAILY_THRICE",
-    "deadlineReminderDays": [
-      7,
-      3,
-      1
-    ],
-    "targetFocus": {
-      "enabled": false,
-      "mode": "PRIORITY_BOOST",
-      "targetDomains": [
-        "nic.in",
-        "cdac.in",
-        "railtel.in",
-        "cris.org.in"
-      ],
-      "targetOrganisations": [
-        "NIC",
-        "C-DAC",
-        "RailTel",
-        "CRIS"
-      ]
-    },
-    "scheduleSettings": {
-      "emailAddress": "sagarmc2516@gmail.com",
-      "notificationEmails": [
-        "sagarmc2516@gmail.com"
-      ],
-      "emailAlertsEnabled": true,
-      "telegramChatId": "5451190370",
-      "telegramAlertsEnabled": true,
-      "deadlineLeadDays": 7,
-      "preset": "DAILY_THRICE",
-      "hours": [
-        8,
-        14,
-        20
-      ],
-      "autoSyncGoogleSheets": true
-    }
+    "candidateName": "Sagar Chauhan"
   },
   {
     "id": "profile-cyber-soc",
     "name": "Cyber Security, SOC Analyst & Threat Defense",
     "isActive": false,
     "createdAt": "2026-10-15T12:00:00Z",
-    "updatedAt": "2026-10-15T12:00:00Z",
+    "updatedAt": "2026-12-05T09:36:02.093Z",
     "roles": [
       "SOC Analyst (L1 / L2)",
       "Cyber Security Engineer",
@@ -550,14 +191,12 @@
         "Information Security",
         "Information Technology"
       ],
-      "aggregateMarksPct": 65,
-      "cgpa": 7
+      "aggregateMarksPct": 65
     },
     "experience": {
-      "minYears": 1,
+      "minYears": 0,
       "maxYears": 4,
-      "currentRole": "SOC Analyst",
-      "priorExperienceMonths": 18
+      "currentRole": "SOC Analyst"
     },
     "demographics": {
       "age": 26,
@@ -568,8 +207,8 @@
       "Central Government",
       "State Government",
       "Public Sector Undertaking (PSU)",
-      "Private Sector",
-      "Autonomous Govt Institution"
+      "Autonomous Govt Institution",
+      "Private Sector"
     ],
     "employmentTypes": [
       "Permanent",
@@ -578,12 +217,12 @@
     ],
     "locations": {
       "allIndia": true,
+      "allowRemote": true,
       "preferredStates": [
         "Delhi NCR",
         "Karnataka",
         "Maharashtra"
-      ],
-      "allowRemote": true
+      ]
     },
     "salary": {
       "minAnnualInr": 600000,
@@ -607,20 +246,17 @@
         "bel-india.in",
         "cdac.in"
       ],
-      "targetOrganisations": [
-        "CERT-In",
-        "NCIIPC",
-        "NIC Cyber Security",
-        "DRDO"
-      ]
+      "targetOrganisations": []
     },
     "scheduleSettings": {
-      "emailAddress": "sagarmc2516@gmail.com",
+      "emailAddress": "sagarmc2516@gmail.com, sasolanki03@gmail.com, shivanisolanki352005@gmail.com",
       "notificationEmails": [
-        "sagarmc2516@gmail.com"
+        "sagarmc2516@gmail.com",
+        "sasolanki03@gmail.com",
+        "shivanisolanki352005@gmail.com"
       ],
       "emailAlertsEnabled": true,
-      "telegramChatId": "5451190370",
+      "telegramChatId": "5451190370, 5792720626",
       "telegramAlertsEnabled": true,
       "deadlineLeadDays": 7,
       "preset": "DAILY_THRICE",
@@ -630,6 +266,489 @@
         20
       ],
       "autoSyncGoogleSheets": true
-    }
+    },
+    "emailRecipient": "sagarmc2516@gmail.com, sasolanki03@gmail.com, shivanisolanki352005@gmail.com"
+  },
+  {
+    "id": "profile-software-engineer",
+    "name": "Software Engineering & Full Stack Developer",
+    "isActive": false,
+    "createdAt": "2026-10-15T12:00:00Z",
+    "updatedAt": "2026-12-05T09:36:02.093Z",
+    "roles": [
+      "Software Engineer",
+      "Full Stack Developer",
+      "Backend Engineer",
+      "Frontend Developer",
+      "Project Engineer (Software Systems)",
+      "Scientist / Engineer (Computer Science)",
+      "Technical Officer (IT / Software)"
+    ],
+    "keywords": [
+      "Python",
+      "Node.js",
+      "React.js",
+      "TypeScript",
+      "Java Spring Boot",
+      "PostgreSQL",
+      "REST APIs",
+      "Microservices",
+      "Docker",
+      "Git",
+      "System Design",
+      "Data Structures & Algorithms"
+    ],
+    "education": {
+      "degreeLevel": "B.E. / B.Tech / M.C.A.",
+      "eligibleBranches": [
+        "Computer Science & Engineering",
+        "Computer Engineering",
+        "Information Technology",
+        "Electronics & Telecommunication"
+      ],
+      "aggregateMarksPct": 60
+    },
+    "experience": {
+      "minYears": 0,
+      "maxYears": 5,
+      "currentRole": "Software Developer"
+    },
+    "demographics": {
+      "age": 26,
+      "category": "General / Unreserved",
+      "applicableAgeRelaxations": false
+    },
+    "sectors": [
+      "Central Government",
+      "State Government",
+      "Public Sector Undertaking (PSU)",
+      "Autonomous Govt Institution",
+      "Private Sector"
+    ],
+    "employmentTypes": [
+      "Permanent",
+      "Contractual",
+      "Full Time"
+    ],
+    "locations": {
+      "allIndia": true,
+      "allowRemote": true,
+      "preferredStates": [
+        "Delhi NCR",
+        "Karnataka",
+        "Maharashtra",
+        "Telangana"
+      ]
+    },
+    "salary": {
+      "minAnnualInr": 600000,
+      "acceptNotDisclosed": true
+    },
+    "verificationFilter": "ALL",
+    "alertFrequency": "DAILY_THRICE",
+    "deadlineReminderDays": [
+      7,
+      3,
+      1
+    ],
+    "targetFocus": {
+      "enabled": false,
+      "mode": "PRIORITY_BOOST",
+      "targetDomains": [
+        "cdac.in",
+        "nic.in",
+        "stpi.in",
+        "cris.org.in",
+        "isro.gov.in",
+        "drdo.gov.in",
+        "bel-india.in",
+        "tcs.com",
+        "infosys.com"
+      ],
+      "targetOrganisations": []
+    },
+    "scheduleSettings": {
+      "emailAddress": "sagarmc2516@gmail.com, sasolanki03@gmail.com, shivanisolanki352005@gmail.com",
+      "notificationEmails": [
+        "sagarmc2516@gmail.com",
+        "sasolanki03@gmail.com",
+        "shivanisolanki352005@gmail.com"
+      ],
+      "emailAlertsEnabled": true,
+      "telegramChatId": "5451190370, 5792720626",
+      "telegramAlertsEnabled": true,
+      "deadlineLeadDays": 7,
+      "preset": "DAILY_THRICE",
+      "hours": [
+        8,
+        14,
+        20
+      ],
+      "autoSyncGoogleSheets": true
+    },
+    "emailRecipient": "sagarmc2516@gmail.com, sasolanki03@gmail.com, shivanisolanki352005@gmail.com"
+  },
+  {
+    "id": "profile-data-ai",
+    "name": "Data Science, Machine Learning & AI Specialist",
+    "isActive": false,
+    "createdAt": "2026-10-15T12:00:00Z",
+    "updatedAt": "2026-12-05T09:36:02.093Z",
+    "roles": [
+      "Data Scientist",
+      "Machine Learning Engineer",
+      "AI Research Engineer",
+      "Project Scientist (AI / ML)",
+      "Data Analyst",
+      "NLP / Computer Vision Specialist"
+    ],
+    "keywords": [
+      "Machine Learning",
+      "Deep Learning",
+      "Python",
+      "PyTorch",
+      "TensorFlow",
+      "NLP",
+      "Generative AI / LLMs",
+      "SQL",
+      "Pandas & NumPy",
+      "Computer Vision",
+      "Data Pipelines"
+    ],
+    "education": {
+      "degreeLevel": "B.E. / B.Tech / M.Tech / M.Sc Statistics",
+      "eligibleBranches": [
+        "Computer Science & Engineering",
+        "Artificial Intelligence & Data Science",
+        "Mathematics & Computing"
+      ],
+      "aggregateMarksPct": 65
+    },
+    "experience": {
+      "minYears": 0,
+      "maxYears": 4,
+      "currentRole": "Data Scientist"
+    },
+    "demographics": {
+      "age": 26,
+      "category": "General / Unreserved",
+      "applicableAgeRelaxations": false
+    },
+    "sectors": [
+      "Central Government",
+      "State Government",
+      "Public Sector Undertaking (PSU)",
+      "Autonomous Govt Institution",
+      "Private Sector",
+      "Academic / Research Institute"
+    ],
+    "employmentTypes": [
+      "Permanent",
+      "Contractual",
+      "Full Time"
+    ],
+    "locations": {
+      "allIndia": true,
+      "allowRemote": true,
+      "preferredStates": [
+        "Delhi NCR",
+        "Karnataka",
+        "Maharashtra",
+        "Telangana"
+      ]
+    },
+    "salary": {
+      "minAnnualInr": 700000,
+      "acceptNotDisclosed": true
+    },
+    "verificationFilter": "ALL",
+    "alertFrequency": "DAILY_THRICE",
+    "deadlineReminderDays": [
+      7,
+      3,
+      1
+    ],
+    "targetFocus": {
+      "enabled": false,
+      "mode": "PRIORITY_BOOST",
+      "targetDomains": [
+        "cdac.in",
+        "drdo.gov.in",
+        "nic.in",
+        "isro.gov.in",
+        "csir.res.in",
+        "iitm.ac.in"
+      ],
+      "targetOrganisations": []
+    },
+    "scheduleSettings": {
+      "emailAddress": "sagarmc2516@gmail.com, sasolanki03@gmail.com, shivanisolanki352005@gmail.com",
+      "notificationEmails": [
+        "sagarmc2516@gmail.com",
+        "sasolanki03@gmail.com",
+        "shivanisolanki352005@gmail.com"
+      ],
+      "emailAlertsEnabled": true,
+      "telegramChatId": "5451190370, 5792720626",
+      "telegramAlertsEnabled": true,
+      "deadlineLeadDays": 7,
+      "preset": "DAILY_THRICE",
+      "hours": [
+        8,
+        14,
+        20
+      ],
+      "autoSyncGoogleSheets": true
+    },
+    "emailRecipient": "sagarmc2516@gmail.com, sasolanki03@gmail.com, shivanisolanki352005@gmail.com"
+  },
+  {
+    "id": "profile-cloud-devops",
+    "name": "Cloud Solutions, DevOps & Infrastructure",
+    "isActive": false,
+    "createdAt": "2026-10-15T12:00:00Z",
+    "updatedAt": "2026-12-05T09:36:02.093Z",
+    "roles": [
+      "DevOps Engineer",
+      "Cloud Infrastructure Specialist",
+      "Site Reliability Engineer (SRE)",
+      "System Administrator (Cloud / Linux)",
+      "Platform Engineer"
+    ],
+    "keywords": [
+      "Amazon Web Services (AWS)",
+      "Microsoft Azure",
+      "Docker",
+      "Kubernetes (K8s)",
+      "CI/CD Pipelines",
+      "Terraform",
+      "Linux Administration",
+      "Prometheus",
+      "Grafana",
+      "Ansible"
+    ],
+    "education": {
+      "degreeLevel": "B.E. / B.Tech / B.Sc IT",
+      "eligibleBranches": [
+        "Computer Science",
+        "Information Technology",
+        "Electronics"
+      ],
+      "aggregateMarksPct": 60
+    },
+    "experience": {
+      "minYears": 0,
+      "maxYears": 2,
+      "currentRole": "DevOps Engineer"
+    },
+    "demographics": {
+      "age": 26,
+      "category": "General / Unreserved",
+      "applicableAgeRelaxations": false
+    },
+    "sectors": [
+      "Central Government",
+      "State Government",
+      "Public Sector Undertaking (PSU)",
+      "Private Sector"
+    ],
+    "employmentTypes": [
+      "Permanent",
+      "Contractual",
+      "Full Time"
+    ],
+    "locations": {
+      "allIndia": true,
+      "allowRemote": true,
+      "preferredStates": [
+        "Delhi NCR",
+        "Karnataka",
+        "Maharashtra"
+      ]
+    },
+    "salary": {
+      "minAnnualInr": 650000,
+      "acceptNotDisclosed": true
+    },
+    "verificationFilter": "ALL",
+    "alertFrequency": "DAILY_THRICE",
+    "deadlineReminderDays": [
+      7,
+      3,
+      1
+    ],
+    "targetFocus": {
+      "enabled": false,
+      "mode": "PRIORITY_BOOST",
+      "targetDomains": [
+        "nic.in",
+        "cdac.in",
+        "railtel.in",
+        "cris.org.in"
+      ],
+      "targetOrganisations": []
+    },
+    "scheduleSettings": {
+      "emailAddress": "sagarmc2516@gmail.com, sasolanki03@gmail.com, shivanisolanki352005@gmail.com",
+      "notificationEmails": [
+        "sagarmc2516@gmail.com",
+        "sasolanki03@gmail.com",
+        "shivanisolanki352005@gmail.com"
+      ],
+      "emailAlertsEnabled": true,
+      "telegramChatId": "5451190370, 5792720626",
+      "telegramAlertsEnabled": true,
+      "deadlineLeadDays": 7,
+      "preset": "DAILY_THRICE",
+      "hours": [
+        8,
+        14,
+        20
+      ],
+      "autoSyncGoogleSheets": true
+    },
+    "emailRecipient": "sagarmc2516@gmail.com, sasolanki03@gmail.com, shivanisolanki352005@gmail.com"
+  },
+  {
+    "id": "profile-1796461393805",
+    "name": "Digital Forensic Investigator/ Insider theft",
+    "isActive": true,
+    "createdAt": "2026-12-05T09:03:13.805Z",
+    "roles": [
+      "Digital Forensic Analyst",
+      "Cyber Forensic Investigator",
+      "Insider Threat Analyst",
+      "Incident Response Specialist",
+      "Information Security Analyst",
+      "Fraud Examiner",
+      "Malware Analyst"
+    ],
+    "keywords": [
+      "EnCase",
+      "FTK",
+      "Autopsy",
+      "Wireshark",
+      "Volatility",
+      "Memory Forensics",
+      "Disk Forensics",
+      "UEBA",
+      "DLP",
+      "SIEM",
+      "Splunk",
+      "Chain of Custody",
+      "ISO 27037",
+      "Python",
+      "Log Analysis",
+      "Network Forensics"
+    ],
+    "education": {
+      "degreeLevel": "Bachelor Degree",
+      "eligibleBranches": [
+        "Computer Science",
+        "Information Technology",
+        "Engineering"
+      ],
+      "aggregateMarksPct": 60
+    },
+    "experience": {
+      "minYears": 1,
+      "maxYears": 4,
+      "currentRole": "Specialist"
+    },
+    "demographics": {
+      "age": 26,
+      "category": "General / Unreserved",
+      "applicableAgeRelaxations": false
+    },
+    "sectors": [
+      "Central Government",
+      "State Government",
+      "Public Sector Undertaking (PSU)"
+    ],
+    "employmentTypes": [
+      "Permanent",
+      "Contractual",
+      "Fixed Term",
+      "Full Time"
+    ],
+    "locations": {
+      "allIndia": true,
+      "allowRemote": true,
+      "preferredStates": [
+        "Maharashtra",
+        "Delhi NCR",
+        "Karnataka",
+        "Gujarat",
+        "Telangana"
+      ]
+    },
+    "salary": {
+      "minAnnualInr": 600000,
+      "acceptNotDisclosed": true
+    },
+    "verificationFilter": "ALL",
+    "alertFrequency": "DAILY_THRICE",
+    "deadlineReminderDays": [
+      7,
+      3,
+      1
+    ],
+    "targetFocus": {
+      "enabled": true,
+      "mode": "PRIORITY_BOOST",
+      "targetDomains": [
+        "cert-in.org.in",
+        "ntro.gov.in",
+        "cbi.gov.in",
+        "nic.in",
+        "cdac.in",
+        "rbi.org.in",
+        "bel-india.in",
+        "nciipc.gov.in",
+        "sfio.gov.in",
+        "meity.gov.in",
+        "ncs.gov.in",
+        "mha.gov.in",
+        "wipro.com",
+        "ey.com",
+        "pwc.in",
+        "deloitte.com",
+        "kpmg.com",
+        "kroll.com",
+        "bdo.in",
+        "grantthornton.in",
+        "tcs.com",
+        "infosys.com",
+        "accenture.com",
+        "google.com",
+        "amazon.jobs",
+        "sbi.co.in",
+        "sebi.gov.in",
+        "hdfcbank.com",
+        "icicibank.com",
+        "csir.res.in"
+      ],
+      "targetOrganisations": []
+    },
+    "scheduleSettings": {
+      "emailAddress": "sagarmc2516@gmail.com, sasolanki03@gmail.com, shivanisolanki352005@gmail.com",
+      "notificationEmails": [
+        "sagarmc2516@gmail.com",
+        "sasolanki03@gmail.com",
+        "shivanisolanki352005@gmail.com"
+      ],
+      "emailAlertsEnabled": true,
+      "telegramChatId": "5451190370, 5792720626",
+      "telegramAlertsEnabled": true,
+      "preset": "DAILY_THRICE",
+      "hours": [
+        8,
+        14,
+        20
+      ],
+      "autoSyncGoogleSheets": true
+    },
+    "updatedAt": "2026-12-05T09:36:02.093Z",
+    "emailRecipient": "sagarmc2516@gmail.com, sasolanki03@gmail.com, shivanisolanki352005@gmail.com"
   }
 ]

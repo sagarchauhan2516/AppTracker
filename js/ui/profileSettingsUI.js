@@ -355,10 +355,10 @@ export class ProfileSettingsUI {
                 <strong style="font-size: 0.95rem; color: var(--text-main);">Email Alert Recipient for this Profile</strong>
               </div>
               <p style="font-size: 0.78rem; color: var(--text-secondary); margin: 0 0 0.6rem 0;">
-                All verified vacancies and approaching deadlines matching "${this.escapeHtml(this.currentProfile.name)}" will be delivered to this email.
+                All verified vacancies and approaching deadlines matching "${this.escapeHtml(this.currentProfile.name)}" will be delivered to these email address(es). Separate multiple recipients with commas.
               </p>
               <div style="display: flex; gap: 0.5rem; margin-bottom: 0.5rem;">
-                <input type="email" id="inputProfEmail" class="search-input" value="${this.escapeHtml(sched.emailAddress || 'sagarmc2516@gmail.com')}" placeholder="sagarmc2516@gmail.com" style="flex: 1; font-family: var(--font-mono); font-size: 0.85rem; font-weight: 600;">
+                <input type="text" id="inputProfEmail" class="search-input" value="${this.escapeHtml(sched.emailAddress || 'sagarmc2516@gmail.com')}" placeholder="sagarmc2516@gmail.com, friend@gmail.com" style="flex: 1; font-family: var(--font-mono); font-size: 0.85rem; font-weight: 600;">
                 <button type="button" id="btnTestProfEmail" class="btn btn-outline btn-sm" style="font-weight: 600; border-color: #60a5fa; color: #60a5fa; white-space: nowrap;">
                   <i data-lucide="mail" class="icon-xs"></i> Send Test Email
                 </button>
@@ -377,10 +377,10 @@ export class ProfileSettingsUI {
                 <strong style="font-size: 0.95rem; color: var(--text-main);">Telegram Chat ID for this Profile</strong>
               </div>
               <p style="font-size: 0.78rem; color: var(--text-secondary); margin: 0 0 0.6rem 0;">
-                Telegram chat ID / channel to receive instantaneous push alerts for this profile.
+                Telegram chat ID(s), group, or <code>@channel</code> to receive instantaneous push alerts. Separate multiple IDs with commas.
               </p>
               <div style="display: flex; gap: 0.5rem; margin-bottom: 0.5rem;">
-                <input type="text" id="inputProfTgChat" class="search-input" value="${this.escapeHtml(sched.telegramChatId || '5451190370')}" placeholder="5451190370" style="flex: 1; font-family: var(--font-mono); font-size: 0.85rem; font-weight: 600;">
+                <input type="text" id="inputProfTgChat" class="search-input" value="${this.escapeHtml(sched.telegramChatId || '5451190370')}" placeholder="5451190370, 987654321, @my_channel" style="flex: 1; font-family: var(--font-mono); font-size: 0.85rem; font-weight: 600;">
                 <button type="button" id="btnTestProfTelegram" class="btn btn-outline btn-sm" style="font-weight: 600; border-color: #38bdf8; color: #38bdf8; white-space: nowrap;">
                   <i data-lucide="send" class="icon-xs"></i> Send Test Alert
                 </button>
@@ -391,6 +391,12 @@ export class ProfileSettingsUI {
               </label>
               <div id="statusProfTgTest" style="display: none; margin-top: 0.5rem;"></div>
             </div>
+
+            <!-- Apply Across All Role Profiles -->
+            <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.82rem; font-weight: 600; cursor: pointer; color: var(--text-main); background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.25); padding: 0.7rem 0.9rem; border-radius: var(--radius-md);">
+              <input type="checkbox" id="chkProfApplyAlertsAll" checked>
+              <span>Apply these Email &amp; Telegram Chat ID(s) to <strong>ALL</strong> role profiles at once</span>
+            </label>
 
             <!-- Frequency & Deadline Settings -->
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; background: var(--bg-surface); padding: 1rem; border-radius: var(--radius-md); border: 1px solid var(--border-subtle);">
@@ -864,8 +870,11 @@ export class ProfileSettingsUI {
         });
         const data = await res.json();
         if (data.success && data.pingSent) {
-          statusDiv.innerHTML = `<span style="color: #34d399; font-size: 0.78rem; display: flex; align-items: center; gap: 0.35rem;"><i data-lucide="check-circle-2" class="icon-xs text-emerald"></i> Telegram alert delivered to chat <strong>${this.escapeHtml(tgChat)}</strong> via @${data.botUser?.username || 'vacancy_radar1_bot'}!</span>`;
-          showConfirmationBanner('Telegram Delivered', `Test alert delivered to chat ${tgChat}.`, 'success', 3000);
+          const summaryMsg = data.totalTargets > 1
+            ? `Delivered to ${data.successCount || 0} of ${data.totalTargets} Telegram target(s)`
+            : `Telegram alert delivered to chat <strong>${this.escapeHtml(data.chatId || tgChat)}</strong>`;
+          statusDiv.innerHTML = `<span style="color: #34d399; font-size: 0.78rem; display: flex; align-items: center; gap: 0.35rem;"><i data-lucide="check-circle-2" class="icon-xs text-emerald"></i> ${summaryMsg} via @${data.botUser?.username || 'vacancy_radar1_bot'}!</span>`;
+          showConfirmationBanner('Telegram Delivered', data.message || `Test alert delivered to ${tgChat}.`, 'success', 3000);
         } else {
           statusDiv.innerHTML = `<span style="color: #f87171; font-size: 0.78rem; display: flex; align-items: center; gap: 0.35rem;"><i data-lucide="alert-triangle" class="icon-xs text-amber"></i> ${this.escapeHtml(data.error || data.solution || 'Failed to dispatch alert')}</span>`;
         }
@@ -933,31 +942,47 @@ export class ProfileSettingsUI {
       });
       this.currentProfile.customFields = customFields;
 
+      // Normalize comma-separated multi-recipients for Email & Telegram
+      const parsedEmails = Array.from(new Set(email.split(/[,;]+/).map(e => e.trim()).filter(e => e.includes('@'))));
+      const normalizedEmailStr = parsedEmails.length > 0 ? parsedEmails.join(', ') : email;
+      const parsedTgIds = Array.from(new Set(tgChat.split(/[\s,;]+/).map(s => s.trim()).filter(Boolean)));
+      const normalizedTgStr = parsedTgIds.join(', ') || tgChat;
+
       // Schedule & Alert Settings
       this.currentProfile.scheduleSettings = {
-        emailAddress: email,
-        notificationEmails: [email],
+        emailAddress: normalizedEmailStr,
+        notificationEmails: parsedEmails.length > 0 ? parsedEmails : [email],
         emailAlertsEnabled: emailAlerts,
-        telegramChatId: tgChat,
+        telegramChatId: normalizedTgStr,
         telegramAlertsEnabled: tgAlerts,
         deadlineLeadDays: leadDays,
         preset: document.getElementById('selectProfFrequency')?.value || 'DAILY_THRICE',
         hours: [8, 14, 20],
         autoSyncGoogleSheets: true
       };
-      this.currentProfile.emailRecipient = email;
+      this.currentProfile.emailRecipient = normalizedEmailStr;
 
       // Save to local storage
       storageService.saveProfile(this.currentProfile);
       storageService.setActiveProfile(this.currentProfile.id);
+
+      const applyAllProf = document.getElementById('chkProfApplyAlertsAll')?.checked !== false;
+      const allSyncedProfiles = applyAllProf
+        ? storageService.applyAlertChannelsToAllProfiles({
+            emailAddress: normalizedEmailStr,
+            telegramChatId: normalizedTgStr,
+            emailAlertsEnabled: emailAlerts,
+            telegramAlertsEnabled: tgAlerts
+          })
+        : storageService.getProfiles();
 
       // Auto-save credentials & sync to backend
       fetch('/api/credentials', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          notificationEmail: email,
-          telegramChatId: tgChat
+          notificationEmail: normalizedEmailStr,
+          telegramChatId: normalizedTgStr
         })
       }).catch(() => {});
 
@@ -969,7 +994,7 @@ export class ProfileSettingsUI {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             url: webhookUrl,
-            payload: { action: 'SET_CONFIG', email }
+            payload: { action: 'SET_CONFIG', email: normalizedEmailStr, telegramChatId: normalizedTgStr }
           })
         }).catch(() => {});
 
@@ -978,7 +1003,7 @@ export class ProfileSettingsUI {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             url: webhookUrl,
-            payload: { action: 'SYNC_PROFILES', profiles: storageService.getProfiles() }
+            payload: { action: 'SYNC_PROFILES', profiles: allSyncedProfiles }
           })
         }).catch(() => {});
       }

@@ -16,11 +16,13 @@
 
 const CONFIG = {
   NOTIFICATION_EMAIL: '', // Resolved dynamically via getRecipientEmail()
+  OWNER_ACTION_EMAIL: 'sagarmc2516@gmail.com', // Private owner-only email when PC startup / serious action is required
   DEFAULT_TIMEZONE: 'Asia/Kolkata',
   SPREADSHEET_NAME: 'Vacancy_Radar_India_DB',
   RETRY_MAX_ATTEMPTS: 3,
   BACKOFF_INITIAL_DELAY_MS: 1500,
   DEFAULT_DEADLINE_DAYS: 7,
+  SERIOUS_ACTION_DEADLINE_DAYS: 3,
   STRICT_OFFICIAL_ONLY: true // Enforces zero third-party blog links in emails and database
 };
 
@@ -33,7 +35,16 @@ function formatMultiEmail(rawEmails) {
   const parts = rawEmails.split(/[,;]+/)
     .map(e => e.trim())
     .filter(e => e && e.includes('@'));
-  return parts.join(', ');
+  const seen = new Set();
+  const deduped = [];
+  for (const email of parts) {
+    const key = email.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      deduped.push(email);
+    }
+  }
+  return deduped.join(', ');
 }
 
 /**
@@ -584,6 +595,7 @@ function scheduledScanJob(isManualTrigger = false) {
     // Load existing vacancies map to prevent redundant alerts and duplicates
     const existingMap = getExistingVacanciesMap();
 
+    const failedSources = [];
     // 2. Scan feeds & portals with backoff and timeout safeguards
     sources.forEach(source => {
       try {
@@ -604,6 +616,7 @@ function scheduledScanJob(isManualTrigger = false) {
         successfulSources++;
       } catch (err) {
         Logger.log(`Error scanning source ${source.domain}: ${err.message}`);
+        failedSources.push(`${source.domain}: ${err.message}`);
         recordSourceFailure(source.id, err.message);
       }
     });
@@ -627,28 +640,27 @@ function scheduledScanJob(isManualTrigger = false) {
     // 3. Check upcoming deadlines (≤ 7 days)
     const closingSoon = checkUpcomingDeadlines(CONFIG.DEFAULT_DEADLINE_DAYS);
 
-    // 4. Send Gmail alerts: dedicated email per profile to its specific receiver (or fallback to global)
+    // 4. Send Gmail & Telegram alerts per profile (each recipient clearly sees which Portal Role triggered the alert)
     let emailDispatchedCount = 0;
+    let telegramSentCount = 0;
     const dispatchedRecipients = [];
 
     if (registeredProfiles && registeredProfiles.length > 0) {
       registeredProfiles.forEach(prof => {
         const profRecipient = formatMultiEmail(prof.emailRecipient || getRecipientEmail());
-        if (!profRecipient || !profRecipient.includes('@')) {
-          Logger.log(`Profile "${prof.name}" has no valid email recipient configured. Skipping email.`);
-          return;
-        }
+        const profTgTarget = String(prof.scheduleSettings?.telegramChatId || '').trim();
+        const roleMeta = resolveCodeGsProfileRoles(prof);
 
         // Strictly filter opportunities and deadlines relevant to this profile's sources, target domains, and keywords
         const profNew = newVerifiedOpportunities.filter(v => isVacancyRelevantToProfile(v, prof));
         const profDeadlines = closingSoon.filter(v => isVacancyRelevantToProfile(v, prof));
 
-        const shouldSend = (profNew.length > 0) ||
-                           (profDeadlines.length > 0) ||
-                           isMorningBulletin ||
-                           isManualTrigger;
+        const shouldSendEmail = (profNew.length > 0) ||
+                                (profDeadlines.length > 0) ||
+                                isMorningBulletin ||
+                                isManualTrigger;
 
-        if (shouldSend) {
+        if (shouldSendEmail && profRecipient && profRecipient.includes('@')) {
           try {
             const emailResult = sendEmailNotification(profNew, profDeadlines, {
               sourcesChecked,
@@ -662,6 +674,34 @@ function scheduledScanJob(isManualTrigger = false) {
             dispatchedRecipients.push(`${prof.name} -> ${emailResult.recipient}`);
           } catch (mailErr) {
             Logger.log(`Email dispatch failed for profile "${prof.name}" (${profRecipient}): ${mailErr.message}`);
+          }
+        } else if (!profRecipient || !profRecipient.includes('@')) {
+          Logger.log(`Profile "${prof.name}" has no valid email recipient configured. Skipping email.`);
+        }
+
+        if (profNew.length > 0 || profDeadlines.length > 0) {
+          try {
+            const tgLines = [];
+            tgLines.push('🛰️ <b>Vacancy Radar India — Cloud Update</b>');
+            tgLines.push(`🎯 <b>Portal Profile:</b> ${escapeEmailHtml(roleMeta.profileName)}`);
+            if (roleMeta.rolesSummary) {
+              tgLines.push(`👔 <b>Notified For Role(s):</b> ${escapeEmailHtml(roleMeta.rolesSummary)}`);
+            }
+            tgLines.push(`🆕 New: <b>${profNew.length}</b> • ⏳ Closing Soon: <b>${profDeadlines.length}</b>`);
+            profNew.slice(0, 5).forEach((v, i) => {
+              const link = v.verification?.officialNoticePdfUrl || v.sourceUrl || '';
+              tgLines.push(`\n<b>${i + 1}. ${escapeEmailHtml(v.organisation || 'Govt')}</b>\n📋 ${escapeEmailHtml(v.title)}\n🔗 <a href="${escapeEmailHtml(link)}">Official Link</a>`);
+            });
+            profDeadlines.slice(0, 4).forEach((v, i) => {
+              const link = v.verification?.officialNoticePdfUrl || v.sourceUrl || '';
+              tgLines.push(`\n⏳ <b>Urgent #${i + 1}: ${escapeEmailHtml(v.title)}</b> (${v.daysLeft ?? '?'}d left)\n🔗 <a href="${escapeEmailHtml(link)}">Official Link</a>`);
+            });
+            const tgRes = dispatchTelegramFromAppsScript(tgLines.join('\n'), profTgTarget || null, {
+              includeShowAllButton: true
+            });
+            telegramSentCount += tgRes.sentCount;
+          } catch (tgErr) {
+            Logger.log(`Cloud Telegram broadcast error for profile "${prof.name}": ${tgErr.message}`);
           }
         }
       });
@@ -688,11 +728,57 @@ function scheduledScanJob(isManualTrigger = false) {
           Logger.log('Global email delivery failed: ' + mailErr.message);
         }
       }
+
+      if (newVerifiedOpportunities.length > 0 || closingSoon.length > 0) {
+        try {
+          const fallbackMeta = resolveCodeGsProfileRoles(null);
+          const tgLines = [];
+          tgLines.push('🛰️ <b>Vacancy Radar India — Cloud Update</b>');
+          tgLines.push(`🎯 <b>Portal Profile:</b> ${escapeEmailHtml(fallbackMeta.profileName)}`);
+          if (fallbackMeta.rolesSummary) {
+            tgLines.push(`👔 <b>Notified For Role(s):</b> ${escapeEmailHtml(fallbackMeta.rolesSummary)}`);
+          }
+          tgLines.push(`🆕 New: <b>${newVerifiedOpportunities.length}</b> • ⏳ Closing Soon: <b>${closingSoon.length}</b>`);
+          newVerifiedOpportunities.slice(0, 5).forEach((v, i) => {
+            const link = v.verification?.officialNoticePdfUrl || v.sourceUrl || '';
+            tgLines.push(`\n<b>${i + 1}. ${escapeEmailHtml(v.organisation || 'Govt')}</b>\n📋 ${escapeEmailHtml(v.title)}\n🔗 <a href="${escapeEmailHtml(link)}">Official Link</a>`);
+          });
+          closingSoon.slice(0, 4).forEach((v, i) => {
+            const link = v.verification?.officialNoticePdfUrl || v.sourceUrl || '';
+            tgLines.push(`\n⏳ <b>Urgent #${i + 1}: ${escapeEmailHtml(v.title)}</b> (${v.daysLeft ?? '?'}d left)\n🔗 <a href="${escapeEmailHtml(link)}">Official Link</a>`);
+          });
+          const tgRes = dispatchTelegramFromAppsScript(tgLines.join('\n'), null, {
+            includeShowAllButton: true
+          });
+          telegramSentCount += tgRes.sentCount;
+        } catch (tgErr) {
+          Logger.log('Cloud Telegram broadcast error: ' + tgErr.message);
+        }
+      }
+    }
+
+    // 6. Owner-Only "Turn On System / Serious Action Required" Email (strictly to OWNER_ACTION_EMAIL)
+    let ownerActionDispatched = false;
+    try {
+      const seriousDeadlines = closingSoon.filter(v => Number(v.daysLeft) <= CONFIG.SERIOUS_ACTION_DEADLINE_DAYS);
+      const corrigendaItems = newVerifiedOpportunities.filter(v => v.isCorrigendum || v.isExtension || /corrigend|exten/i.test(v.title || ''));
+      const blockedList = failedSources.length >= 3 ? failedSources : [];
+      if (seriousDeadlines.length > 0 || corrigendaItems.length > 0 || blockedList.length > 0) {
+        const ownerRes = sendOwnerActionRequiredEmail({
+          source: 'Google Apps Script Cloud Radar',
+          urgentDeadlines: seriousDeadlines,
+          corrigenda: corrigendaItems,
+          blockedPortals: blockedList
+        });
+        ownerActionDispatched = Boolean(ownerRes && ownerRes.dispatched);
+      }
+    } catch (ownerErr) {
+      Logger.log('Owner action email check warning: ' + ownerErr.message);
     }
 
     const emailDispatched = emailDispatchedCount > 0;
     const recipientSummary = dispatchedRecipients.join('; ');
-    const logMessage = `Scan finished (${successfulSources}/${sourcesChecked} sources ok). Discovered: ${newVerifiedOpportunities.length} official posts, ${closingSoon.length} deadlines. Dedicated Emails: ${emailDispatchedCount} sent (${emailDispatched ? recipientSummary : 'None sent / suppressed'}).`;
+    const logMessage = `Scan finished (${successfulSources}/${sourcesChecked} sources ok). Discovered: ${newVerifiedOpportunities.length} official posts, ${closingSoon.length} deadlines. Emails: ${emailDispatchedCount} sent, Telegram targets: ${telegramSentCount}, OwnerAction: ${ownerActionDispatched}.`;
     recordExecutionLog(
       isManualTrigger ? 'MANUAL_SCAN' : 'SCHEDULED_SCAN',
       'SUCCESS',
@@ -709,11 +795,19 @@ function scheduledScanJob(isManualTrigger = false) {
       closingSoonFound: closingSoon.length,
       emailDispatched,
       emailsSentCount: emailDispatchedCount,
+      telegramSentCount,
+      ownerActionDispatched,
       recipients: dispatchedRecipients
     };
 
   } catch (globalErr) {
     Logger.log('Global scan error: ' + globalErr.message);
+    try {
+      sendOwnerActionRequiredEmail({
+        source: 'Google Apps Script Cloud Radar',
+        systemErrors: [`Cloud scheduled scan failed: ${globalErr.message}`]
+      });
+    } catch (_) {}
     recordExecutionLog(
       isManualTrigger ? 'MANUAL_SCAN' : 'SCHEDULED_SCAN',
       'FAILED',
@@ -1382,13 +1476,257 @@ function escapeEmailHtml(str) {
 }
 
 /**
+ * Dispatches an email alert cleanly while hiding multi-recipient addresses via BCC.
+ */
+function sendPrivacyAwareGmail(recipientRaw, subject, plainText, htmlBody) {
+  const normalized = formatMultiEmail(recipientRaw);
+  const emails = normalized.split(',').map(e => e.trim()).filter(Boolean);
+  if (emails.length === 0) {
+    throw new Error('No valid email recipients available.');
+  }
+
+  const mailOptions = {
+    htmlBody: htmlBody,
+    name: 'Vacancy Radar India'
+  };
+
+  if (emails.length > 1) {
+    mailOptions.bcc = emails.slice(1).join(', ');
+  }
+
+  GmailApp.sendEmail(emails[0], subject, plainText, mailOptions);
+  return { normalized, primary: emails[0], bccCount: Math.max(0, emails.length - 1) };
+}
+
+/**
+ * Resolves the private owner-only email used strictly for "Turn On System / Serious Action" alerts.
+ */
+function getOwnerActionEmail(overrideEmail = null) {
+  if (overrideEmail && typeof overrideEmail === 'string' && overrideEmail.includes('@')) {
+    return formatMultiEmail(overrideEmail).split(',')[0].trim();
+  }
+  try {
+    const propOwner = PropertiesService.getScriptProperties().getProperty('OWNER_ACTION_EMAIL');
+    if (propOwner && propOwner.includes('@')) {
+      return formatMultiEmail(propOwner).split(',')[0].trim();
+    }
+  } catch (_) {}
+  return CONFIG.OWNER_ACTION_EMAIL;
+}
+
+/**
+ * Resolves clear profile name and target roles metadata for Email & Telegram role attribution.
+ */
+function resolveCodeGsProfileRoles(profile = null) {
+  let targetProf = profile;
+  if (!targetProf) {
+    try {
+      const reg = getRegisteredProfiles();
+      if (Array.isArray(reg) && reg.length > 0) {
+        targetProf = reg.find(p => p.isActive) || reg[0];
+      }
+    } catch (_) {}
+  }
+  const profileName = targetProf && targetProf.name
+    ? String(targetProf.name).trim()
+    : 'Digital Forensics & Cyber Security (DFIR)';
+  const roles = (targetProf && Array.isArray(targetProf.roles) && targetProf.roles.length > 0)
+    ? targetProf.roles.map(r => String(r || '').trim()).filter(Boolean)
+    : ['Digital Forensics Examiner', 'Cyber Forensics Analyst', 'DFIR & Technical Specialist'];
+  return {
+    profileName,
+    roles,
+    rolesSummary: roles.slice(0, 4).join(', ') + (roles.length > 4 ? ` (+${roles.length - 4} more)` : '')
+  };
+}
+
+/**
+ * Dispatches a Telegram message directly from Google Apps Script to one or more Chat IDs.
+ */
+function dispatchTelegramFromAppsScript(htmlMessage, overrideChatId = null, options = {}) {
+  let botToken = '';
+  let chatIdRaw = '';
+  try {
+    const props = PropertiesService.getScriptProperties();
+    botToken = String(props.getProperty('TELEGRAM_BOT_TOKEN') || '').trim();
+    chatIdRaw = String(overrideChatId || props.getProperty('TELEGRAM_CHAT_ID') || '').trim();
+  } catch (_) {}
+
+  if (!botToken || !chatIdRaw || !htmlMessage) {
+    return { sentCount: 0, totalTargets: 0, errors: [] };
+  }
+
+  const rawTargets = chatIdRaw.split(/[\s,;]+/).map(s => s.trim()).filter(Boolean);
+  const seen = {};
+  const targets = [];
+  rawTargets.forEach(t => {
+    const k = t.indexOf('@') === 0 ? t.toLowerCase() : t;
+    if (!seen[k] && (/^-?\d{4,20}$/.test(t) || /^@[A-Za-z][A-Za-z0-9_]{3,31}$/.test(t))) {
+      seen[k] = true;
+      targets.push(t);
+    }
+  });
+
+  let sentCount = 0;
+  const errors = [];
+  const apiUrl = `https://api.telegram.org/bot${botToken}/sendMessage`;
+  const replyMarkup = options && options.includeShowAllButton
+    ? { inline_keyboard: [[{ text: '📋 Show All Active Vacancies', callback_data: 'SHOW_ALL_VACANCIES' }]] }
+    : null;
+
+  targets.forEach(targetId => {
+    try {
+      const payloadObj = {
+        chat_id: targetId,
+        text: htmlMessage,
+        parse_mode: 'HTML',
+        disable_web_page_preview: true
+      };
+      if (replyMarkup) payloadObj.reply_markup = replyMarkup;
+
+      let res = UrlFetchApp.fetch(apiUrl, {
+        method: 'post',
+        contentType: 'application/json',
+        payload: JSON.stringify(payloadObj),
+        muteHttpExceptions: true
+      });
+      let data = JSON.parse(res.getContentText() || '{}');
+      if (!data.ok && /parse|entities/i.test(data.description || '')) {
+        const plainObj = {
+          chat_id: targetId,
+          text: String(htmlMessage).replace(/<[^>]+>/g, ''),
+          disable_web_page_preview: true
+        };
+        if (replyMarkup) plainObj.reply_markup = replyMarkup;
+        res = UrlFetchApp.fetch(apiUrl, {
+          method: 'post',
+          contentType: 'application/json',
+          payload: JSON.stringify(plainObj),
+          muteHttpExceptions: true
+        });
+        data = JSON.parse(res.getContentText() || '{}');
+      }
+      if (data.ok) sentCount++;
+      else errors.push(`${targetId}: ${data.description || 'Telegram failed'}`);
+    } catch (err) {
+      errors.push(`${targetId}: ${err.message}`);
+    }
+  });
+
+  return { sentCount, totalTargets: targets.length, errors };
+}
+
+/**
+ * Sends a dedicated private email strictly to the owner (sagarmc2516@gmail.com)
+ * only when serious actions require turning on the personal PC/laptop.
+ */
+function sendOwnerActionRequiredEmail(actionPayload = {}) {
+  const ownerEmail = getOwnerActionEmail(actionPayload.ownerEmail);
+  if (!ownerEmail || !ownerEmail.includes('@')) {
+    return { dispatched: false, reason: 'No valid owner email configured' };
+  }
+
+  const urgentDeadlines = Array.isArray(actionPayload.urgentDeadlines) ? actionPayload.urgentDeadlines : [];
+  const corrigenda = Array.isArray(actionPayload.corrigenda) ? actionPayload.corrigenda : [];
+  const needsReview = Array.isArray(actionPayload.needsReview) ? actionPayload.needsReview : [];
+  const blockedPortals = Array.isArray(actionPayload.blockedPortals) ? actionPayload.blockedPortals : [];
+  const systemErrors = Array.isArray(actionPayload.systemErrors) ? actionPayload.systemErrors : [];
+
+  const totalSignals = urgentDeadlines.length + corrigenda.length + needsReview.length + blockedPortals.length + systemErrors.length;
+  if (totalSignals === 0) {
+    return { dispatched: false, reason: 'No serious action triggers detected' };
+  }
+
+  const fingerprintParts = [
+    ...urgentDeadlines.map(v => `D:${v.id || v.title}:${v.daysLeft ?? v.dates?.closingDate ?? ''}`),
+    ...corrigenda.map(v => `C:${v.id || v.title}`),
+    ...needsReview.map(v => `R:${v.id || v.title}`),
+    ...blockedPortals.slice(0, 6).map(b => `B:${String(b).slice(0, 40)}`),
+    ...systemErrors.slice(0, 4).map(e => `E:${String(e).slice(0, 40)}`)
+  ];
+  const rawDigest = fingerprintParts.sort().join('|');
+  const bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, rawDigest);
+  const hash = bytes.map(b => ('0' + (b & 0xff).toString(16)).slice(-2)).join('').slice(0, 20);
+
+  // Cooldown guard: avoid duplicate alerts for identical state within 18 hours
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const lastHash = props.getProperty('LAST_OWNER_ACTION_HASH') || '';
+    const lastAt = parseInt(props.getProperty('LAST_OWNER_ACTION_AT') || '0', 10);
+    const hoursSince = (Date.now() - lastAt) / (1000 * 60 * 60);
+    if (!actionPayload.force && lastHash === hash && hoursSince < 18) {
+      return { dispatched: false, reason: 'Deduplicated identical owner action alert within 18h cooldown' };
+    }
+    props.setProperty('LAST_OWNER_ACTION_HASH', hash);
+    props.setProperty('LAST_OWNER_ACTION_AT', String(Date.now()));
+  } catch (_) {}
+
+  const reasons = [];
+  if (urgentDeadlines.length > 0) reasons.push(`${urgentDeadlines.length} Urgent Deadline(s) <= 3d`);
+  if (corrigenda.length > 0) reasons.push(`${corrigenda.length} Corrigendum/Extension`);
+  if (needsReview.length > 0) reasons.push(`${needsReview.length} Manual Review`);
+  if (blockedPortals.length > 0) reasons.push(`${blockedPortals.length} Blocked Portal(s)`);
+  if (systemErrors.length > 0) reasons.push(`${systemErrors.length} System Error(s)`);
+
+  const subject = `[ACTION REQUIRED - Turn On System] ${reasons.join(' | ')}`;
+  const scanTimeFormatted = Utilities.formatDate(new Date(), CONFIG.DEFAULT_TIMEZONE, 'dd MMM yyyy, HH:mm') + ' IST';
+
+  const renderVacItems = (list, badgeColor, label) => list.slice(0, 8).map(v => {
+    const link = v.verification?.officialNoticePdfUrl || v.sourceUrl || '#';
+    const org = v.organisation || 'Official Body';
+    const closeInfo = v.dates?.closingDate ? ` | Closing: ${v.dates.closingDate}` : '';
+    const daysInfo = v.daysLeft !== undefined ? ` (${v.daysLeft === 0 ? 'TODAY' : v.daysLeft + 'd left'})` : '';
+    return `
+      <li style="margin-bottom: 10px; line-height: 1.45;">
+        <span style="display:inline-block; background:${badgeColor}; color:#fff; font-size:10px; font-weight:700; padding:2px 6px; border-radius:4px; margin-right:6px;">${escapeEmailHtml(label)}</span>
+        <strong>${escapeEmailHtml(v.title || 'Untitled Notice')}</strong> — ${escapeEmailHtml(org)}${escapeEmailHtml(closeInfo)}${escapeEmailHtml(daysInfo)}<br>
+        <a href="${escapeEmailHtml(link)}" style="color:#0284c7; font-size:12px;">Open Official Circular ↗</a>
+      </li>
+    `;
+  }).join('');
+
+  const htmlBody = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; max-width: 640px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 10px; overflow: hidden;">
+      <div style="background: #991b1b; color: #fff; padding: 18px 22px;">
+        <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px; opacity: 0.9;">Vacancy Radar India — Owner Escalation</div>
+        <h2 style="margin: 4px 0 0 0; font-size: 18px;">Turn On Your System: Serious Action Required</h2>
+        <div style="font-size: 12px; opacity: 0.85; margin-top: 4px;">Detected at ${escapeEmailHtml(scanTimeFormatted)} via ${escapeEmailHtml(actionPayload.source || 'Cloud Radar')}</div>
+      </div>
+      <div style="padding: 18px 22px; background: #ffffff; color: #0f172a; font-size: 14px;">
+        <p style="margin-top: 0;">Your PC can stay off normally, but the items below require attention on your system (application submission, PDF verification, or local Indian-IP scan):</p>
+        ${urgentDeadlines.length > 0 ? `<h3 style="color:#b91c1c; font-size:14px; margin-bottom:6px;">🚨 Urgent Closing Deadlines (≤ 3 Days)</h3><ul style="padding-left:18px;">${renderVacItems(urgentDeadlines, '#dc2626', 'URGENT')}</ul>` : ''}
+        ${corrigenda.length > 0 ? `<h3 style="color:#b45309; font-size:14px; margin-bottom:6px;">📜 Official Corrigenda &amp; Date Extensions</h3><ul style="padding-left:18px;">${renderVacItems(corrigenda, '#d97706', 'REVISED')}</ul>` : ''}
+        ${needsReview.length > 0 ? `<h3 style="color:#1d4ed8; font-size:14px; margin-bottom:6px;">🔍 Manual PDF / Eligibility Verification Needed</h3><ul style="padding-left:18px;">${renderVacItems(needsReview, '#2563eb', 'REVIEW')}</ul>` : ''}
+        ${blockedPortals.length > 0 ? `<h3 style="color:#475569; font-size:14px; margin-bottom:6px;">🌐 Cloud-Blocked / Failing Portals (Run on Local Indian IP)</h3><ul style="padding-left:18px; font-size:12.5px;">${blockedPortals.slice(0, 8).map(b => `<li>${escapeEmailHtml(String(b))}</li>`).join('')}</ul>` : ''}
+        ${systemErrors.length > 0 ? `<h3 style="color:#7f1d1d; font-size:14px; margin-bottom:6px;">⚠️ Cloud Automation Warnings</h3><ul style="padding-left:18px; font-size:12.5px;">${systemErrors.slice(0, 6).map(e => `<li>${escapeEmailHtml(String(e))}</li>`).join('')}</ul>` : ''}
+        <div style="margin-top: 16px; padding: 12px 14px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 12.5px;">
+          <strong>When ready on your laptop/PC:</strong><br>
+          1. Double-click <code>start-tailscale.bat</code> in your AppTracker folder.<br>
+          2. Open locally at <code>http://localhost:3001</code> or on your phone via <code>https://desktop-e6aljjb.tail5c0a6f.ts.net</code>.
+        </div>
+      </div>
+    </div>
+  `;
+
+  const plainText = `${subject}\nDetected: ${scanTimeFormatted}\nReasons: ${reasons.join(', ')}\n\nTurn on your PC and run start-tailscale.bat to handle these items.`;
+  GmailApp.sendEmail(ownerEmail, subject, plainText, {
+    htmlBody: htmlBody,
+    name: 'Vacancy Radar Owner Alert'
+  });
+
+  Logger.log(`Owner Action Required email sent strictly to: ${ownerEmail} (${reasons.join(', ')})`);
+  return { dispatched: true, ownerEmail, reasons };
+}
+
+/**
  * Sends a rich, responsive HTML alert digest via GmailApp.
  * Strictly provides direct official government links and verified dates.
  * Clean ASCII subject and styled HTML badges ensure 100% immunity to mojibake / replacement character glitches.
  */
 function sendEmailNotification(newVacancies, closingSoon, scanSummary = {}) {
   const profile = scanSummary.profile || null;
-  const profileName = profile ? String(profile.name || '').trim() : '';
+  const roleMeta = resolveCodeGsProfileRoles(profile);
+  const profileName = roleMeta.profileName;
   const recipient = getRecipientEmail(scanSummary.recipient || (profile ? profile.emailRecipient : null) || scanSummary.email);
   if (!recipient || !recipient.includes('@')) {
     throw new Error('No valid recipient email configured. Please set an email in the portal settings or Google Sheet.');
@@ -1398,7 +1736,18 @@ function sendEmailNotification(newVacancies, closingSoon, scanSummary = {}) {
   const deadlineCount = closingSoon.length;
   const isMorning = scanSummary.isMorningBulletin;
   const totalSourcesCount = scanSummary.sourcesChecked || 52;
-  const activeVacancies = (newCount === 0) ? (profile ? getActiveVacanciesForProfile(profile, 6) : getActiveVacancies(6)) : [];
+  const allActiveProfile = profile ? getActiveVacanciesForProfile(profile, 60) : getActiveVacancies(60);
+  const allActiveGlobal = getActiveVacancies(60);
+  const allActiveOpen = (allActiveProfile && allActiveProfile.length > 0) ? allActiveProfile : allActiveGlobal;
+  const activeVacancies = (newCount === 0) ? allActiveOpen : [];
+
+  let viewAllWebUrl = '';
+  try {
+    const svcUrl = ScriptApp.getService().getUrl();
+    if (svcUrl && svcUrl.indexOf('http') === 0) {
+      viewAllWebUrl = `${svcUrl}${svcUrl.indexOf('?') >= 0 ? '&' : '?'}action=VIEW_ALL`;
+    }
+  } catch (_) {}
 
   // Clean ASCII Subject Prefix - 100% immune to mojibake / replacement character glitches
   let subjectPrefix = '[Vacancy Radar]';
@@ -1472,11 +1821,46 @@ function sendEmailNotification(newVacancies, closingSoon, scanSummary = {}) {
                       </td>
                     </tr>
                     <tr>
-                      <td colspan="2" style="padding-top: 10px; font-size: 13px; color: #94a3b8; line-height: 1.4;">
-                        ${profileName ? `<strong style="color: #f1f5f9; font-size: 13.5px;">Role Profile: ${escapeEmailHtml(profileName)}</strong> &bull; ` : ''}Official Government &amp; Apex Opportunities Monitor &bull; ${scanTimeFormatted}
+                      <td colspan="2" style="padding-top: 10px; font-size: 13px; color: #94a3b8; line-height: 1.5;">
+                        <strong style="color: #f1f5f9; font-size: 13.5px;">Notified For Profile: ${escapeEmailHtml(profileName)}</strong><br>
+                        <span style="color: #93c5fd; font-size: 12px;">Target Role(s): ${escapeEmailHtml(roleMeta.rolesSummary)}</span> &bull; <span style="color: #94a3b8;">${scanTimeFormatted}</span>
                       </td>
                     </tr>
                   </table>
+                  <!-- Section C: Complete Compact Directory of All Active Vacancies + Online Button -->
+                  ${newCount > 0 && allActiveOpen.length > 0 ? `
+                    <div style="margin-top: 20px; background-color: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 16px 18px;">
+                      <strong style="color: #0369a1; font-size: 14px; display: block; margin-bottom: 10px;">
+                        📋 All Currently Active Opportunities (${allActiveOpen.length})
+                      </strong>
+                      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size: 12px; border-collapse: collapse;">
+                        ${allActiveOpen.slice(0, 60).map((item, idx) => `
+                          <tr style="border-bottom: 1px solid #e2e8f0;">
+                            <td style="padding: 8px 6px 8px 0; color: #0f172a; vertical-align: top;">
+                              <strong>${idx + 1}. ${escapeEmailHtml(item.title)}</strong><br>
+                              <span style="color: #64748b; font-size: 11px;">${escapeEmailHtml(item.organisation || 'Govt')} &bull; Deadline: ${escapeEmailHtml(item.closingDate || 'Refer PDF')}</span>
+                            </td>
+                            <td align="right" style="padding: 8px 0; white-space: nowrap; vertical-align: middle;">
+                              <a href="${escapeEmailHtml(item.targetUrl)}" target="_blank" style="display: inline-block; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; border-radius: 4px; padding: 4px 9px; font-size: 11px; font-weight: 700; text-decoration: none;">Open &rarr;</a>
+                            </td>
+                          </tr>
+                        `).join('')}
+                      </table>
+                    </div>
+                  ` : ''}
+
+                  ${viewAllWebUrl ? `
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top: 20px;">
+                      <tr>
+                        <td align="center">
+                          <a href="${escapeEmailHtml(viewAllWebUrl)}" target="_blank" style="display: inline-block; background-color: #0f172a; color: #f8fafc; border: 1px solid #334155; border-radius: 6px; padding: 11px 22px; font-size: 13px; font-weight: 700; text-decoration: none;">
+                            📋 View All Active Vacancies Online (Live Read-Only List) &rarr;
+                          </a>
+                        </td>
+                      </tr>
+                    </table>
+                  ` : ''}
+
                 </td>
               </tr>
 
@@ -1496,6 +1880,40 @@ function sendEmailNotification(newVacancies, closingSoon, scanSummary = {}) {
                       </td>
                     </tr>
                   </table>
+                  <!-- Section C: Complete Compact Directory of All Active Vacancies + Online Button -->
+                  ${newCount > 0 && allActiveOpen.length > 0 ? `
+                    <div style="margin-top: 20px; background-color: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 16px 18px;">
+                      <strong style="color: #0369a1; font-size: 14px; display: block; margin-bottom: 10px;">
+                        📋 All Currently Active Opportunities (${allActiveOpen.length})
+                      </strong>
+                      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size: 12px; border-collapse: collapse;">
+                        ${allActiveOpen.slice(0, 60).map((item, idx) => `
+                          <tr style="border-bottom: 1px solid #e2e8f0;">
+                            <td style="padding: 8px 6px 8px 0; color: #0f172a; vertical-align: top;">
+                              <strong>${idx + 1}. ${escapeEmailHtml(item.title)}</strong><br>
+                              <span style="color: #64748b; font-size: 11px;">${escapeEmailHtml(item.organisation || 'Govt')} &bull; Deadline: ${escapeEmailHtml(item.closingDate || 'Refer PDF')}</span>
+                            </td>
+                            <td align="right" style="padding: 8px 0; white-space: nowrap; vertical-align: middle;">
+                              <a href="${escapeEmailHtml(item.targetUrl)}" target="_blank" style="display: inline-block; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; border-radius: 4px; padding: 4px 9px; font-size: 11px; font-weight: 700; text-decoration: none;">Open &rarr;</a>
+                            </td>
+                          </tr>
+                        `).join('')}
+                      </table>
+                    </div>
+                  ` : ''}
+
+                  ${viewAllWebUrl ? `
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top: 20px;">
+                      <tr>
+                        <td align="center">
+                          <a href="${escapeEmailHtml(viewAllWebUrl)}" target="_blank" style="display: inline-block; background-color: #0f172a; color: #f8fafc; border: 1px solid #334155; border-radius: 6px; padding: 11px 22px; font-size: 13px; font-weight: 700; text-decoration: none;">
+                            📋 View All Active Vacancies Online (Live Read-Only List) &rarr;
+                          </a>
+                        </td>
+                      </tr>
+                    </table>
+                  ` : ''}
+
                 </td>
               </tr>
 
@@ -1670,6 +2088,40 @@ function sendEmailNotification(newVacancies, closingSoon, scanSummary = {}) {
                     </div>
                   ` : ''}
 
+                  <!-- Section C: Complete Compact Directory of All Active Vacancies + Online Button -->
+                  ${newCount > 0 && allActiveOpen.length > 0 ? `
+                    <div style="margin-top: 20px; background-color: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 16px 18px;">
+                      <strong style="color: #0369a1; font-size: 14px; display: block; margin-bottom: 10px;">
+                        📋 All Currently Active Opportunities (${allActiveOpen.length})
+                      </strong>
+                      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size: 12px; border-collapse: collapse;">
+                        ${allActiveOpen.slice(0, 60).map((item, idx) => `
+                          <tr style="border-bottom: 1px solid #e2e8f0;">
+                            <td style="padding: 8px 6px 8px 0; color: #0f172a; vertical-align: top;">
+                              <strong>${idx + 1}. ${escapeEmailHtml(item.title)}</strong><br>
+                              <span style="color: #64748b; font-size: 11px;">${escapeEmailHtml(item.organisation || 'Govt')} &bull; Deadline: ${escapeEmailHtml(item.closingDate || 'Refer PDF')}</span>
+                            </td>
+                            <td align="right" style="padding: 8px 0; white-space: nowrap; vertical-align: middle;">
+                              <a href="${escapeEmailHtml(item.targetUrl)}" target="_blank" style="display: inline-block; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; border-radius: 4px; padding: 4px 9px; font-size: 11px; font-weight: 700; text-decoration: none;">Open &rarr;</a>
+                            </td>
+                          </tr>
+                        `).join('')}
+                      </table>
+                    </div>
+                  ` : ''}
+
+                  ${viewAllWebUrl ? `
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top: 20px;">
+                      <tr>
+                        <td align="center">
+                          <a href="${escapeEmailHtml(viewAllWebUrl)}" target="_blank" style="display: inline-block; background-color: #0f172a; color: #f8fafc; border: 1px solid #334155; border-radius: 6px; padding: 11px 22px; font-size: 13px; font-weight: 700; text-decoration: none;">
+                            📋 View All Active Vacancies Online (Live Read-Only List) &rarr;
+                          </a>
+                        </td>
+                      </tr>
+                    </table>
+                  ` : ''}
+
                 </td>
               </tr>
 
@@ -1679,6 +2131,40 @@ function sendEmailNotification(newVacancies, closingSoon, scanSummary = {}) {
                   <strong style="color: #f8fafc;">100% Official Source Guarantee:</strong> Every alert link points strictly to verified apex government (.gov.in, .nic.in) or university (.ac.in) portals. Zero third-party aggregator links.<br>
                   <strong style="color: #f8fafc;">Portals Monitored:</strong> 52+ Official Sources (C-DAC, CERT-In, CBI, NFSU, DRDO, ISRO, NIELIT, UPSC, NIC, DFSS, etc.)<br>
                   <span style="color: #64748b;">Scheduled Scans: 08:00, 14:00, and 20:00 IST &bull; Vacancy Radar India</span>
+                  <!-- Section C: Complete Compact Directory of All Active Vacancies + Online Button -->
+                  ${newCount > 0 && allActiveOpen.length > 0 ? `
+                    <div style="margin-top: 20px; background-color: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 16px 18px;">
+                      <strong style="color: #0369a1; font-size: 14px; display: block; margin-bottom: 10px;">
+                        📋 All Currently Active Opportunities (${allActiveOpen.length})
+                      </strong>
+                      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size: 12px; border-collapse: collapse;">
+                        ${allActiveOpen.slice(0, 60).map((item, idx) => `
+                          <tr style="border-bottom: 1px solid #e2e8f0;">
+                            <td style="padding: 8px 6px 8px 0; color: #0f172a; vertical-align: top;">
+                              <strong>${idx + 1}. ${escapeEmailHtml(item.title)}</strong><br>
+                              <span style="color: #64748b; font-size: 11px;">${escapeEmailHtml(item.organisation || 'Govt')} &bull; Deadline: ${escapeEmailHtml(item.closingDate || 'Refer PDF')}</span>
+                            </td>
+                            <td align="right" style="padding: 8px 0; white-space: nowrap; vertical-align: middle;">
+                              <a href="${escapeEmailHtml(item.targetUrl)}" target="_blank" style="display: inline-block; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; border-radius: 4px; padding: 4px 9px; font-size: 11px; font-weight: 700; text-decoration: none;">Open &rarr;</a>
+                            </td>
+                          </tr>
+                        `).join('')}
+                      </table>
+                    </div>
+                  ` : ''}
+
+                  ${viewAllWebUrl ? `
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top: 20px;">
+                      <tr>
+                        <td align="center">
+                          <a href="${escapeEmailHtml(viewAllWebUrl)}" target="_blank" style="display: inline-block; background-color: #0f172a; color: #f8fafc; border: 1px solid #334155; border-radius: 6px; padding: 11px 22px; font-size: 13px; font-weight: 700; text-decoration: none;">
+                            📋 View All Active Vacancies Online (Live Read-Only List) &rarr;
+                          </a>
+                        </td>
+                      </tr>
+                    </table>
+                  ` : ''}
+
                 </td>
               </tr>
 
@@ -1692,23 +2178,10 @@ function sendEmailNotification(newVacancies, closingSoon, scanSummary = {}) {
 
   const plainText = `${subject}\n\nScan completed at ${scanTimeFormatted}.\nSources Monitored: ${totalSourcesCount}+ Official Portals & Live Gov Web Index.\nNew Opportunities: ${newCount}\nUpcoming Deadlines: ${deadlineCount}\n\nPlease view this alert in an HTML-compatible email client to inspect verified direct links.`;
 
-  GmailApp.sendEmail(recipient, subject, plainText, {
-    htmlBody: htmlBody,
-    name: 'Vacancy Radar India'
-  });
+  const dispatchMeta = sendPrivacyAwareGmail(recipient, subject, plainText, htmlBody);
 
-  Logger.log(`Alert digest email dispatched to: ${recipient}`);
-  return { success: true, recipient, subject };
-
-  const plainText = `${subject}\n\nScan completed at ${scanTimeFormatted}.\nSources Monitored: ${totalSourcesCount}+ Official Portals & Live Gov Web Index.\nNew Opportunities: ${newCount}\nUpcoming Deadlines: ${deadlineCount}\n\nPlease view this alert in an HTML-compatible email client to inspect verified direct links.`;
-
-  GmailApp.sendEmail(recipient, subject, plainText, {
-    htmlBody: htmlBody,
-    name: 'Vacancy Radar India'
-  });
-
-  Logger.log(`Alert digest email dispatched to: ${recipient}`);
-  return { success: true, recipient, subject };
+  Logger.log(`Alert digest email dispatched (To: ${dispatchMeta.primary}, BCC recipients: ${dispatchMeta.bccCount})`);
+  return { success: true, recipient: dispatchMeta.normalized, bccCount: dispatchMeta.bccCount, subject };
 }
 
 /**
@@ -2596,12 +3069,87 @@ function getAllVacanciesFromSheet() {
 // ============================================================================
 
 /**
- * Handles HTTP GET requests (Health Check, Status, Recent Logs, Test Trigger, Pull Vacancies)
+ * Renders a standalone, read-only HTML page of all active non-expired vacancies
+ * for email recipients (?action=VIEW_ALL). Contains zero private settings or keys.
+ */
+function renderPublicReadOnlyVacanciesHtml() {
+  const vacancies = getActiveVacancies(250);
+  const updatedIst = Utilities.formatDate(new Date(), CONFIG.DEFAULT_TIMEZONE, 'dd MMM yyyy, HH:mm') + ' IST';
+  const rowsHtml = vacancies.map((v, idx) => {
+    const daysBadge = v.daysRemaining !== null
+      ? `<span class="badge ${v.daysRemaining <= 3 ? 'badge-urgent' : 'badge-open'}">${v.daysRemaining === 0 ? 'Closes Today' : v.daysRemaining + 'd left'} (${escapeEmailHtml(v.closingDate)})</span>`
+      : `<span class="badge badge-open">${escapeEmailHtml(v.closingDate)}</span>`;
+    return `
+      <div class="card" data-search="${escapeEmailHtml((v.title + ' ' + v.organisation + ' ' + (v.advertisementNumber || '')).toLowerCase())}">
+        <div class="card-head">
+          <div class="title">${idx + 1}. ${escapeEmailHtml(v.title)}</div>
+          ${daysBadge}
+        </div>
+        <div class="meta"><strong>${escapeEmailHtml(v.organisation)}</strong>${v.advertisementNumber ? ' &bull; Advt: <code>' + escapeEmailHtml(v.advertisementNumber) + '</code>' : ''}</div>
+        <a class="btn" href="${escapeEmailHtml(v.targetUrl)}" target="_blank" rel="noopener noreferrer">Open Official Notice &rarr;</a>
+      </div>
+    `;
+  }).join('');
+
+  return `<!DOCTYPE html>
+  <html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>All Active Vacancies (${vacancies.length}) — Vacancy Radar India</title>
+    <style>
+      body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; background: #0b1120; color: #e2e8f0; padding: 20px 14px; }
+      .wrap { max-width: 820px; margin: 0 auto; }
+      .header { background: #111827; border: 1px solid #1e293b; border-radius: 10px; padding: 18px 20px; margin-bottom: 14px; }
+      h1 { margin: 0 0 6px 0; font-size: 20px; color: #60a5fa; }
+      .sub { font-size: 13px; color: #94a3b8; }
+      .search { width: 100%; box-sizing: border-box; padding: 11px 14px; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: #f8fafc; font-size: 14px; margin-bottom: 14px; }
+      .card { background: #111827; border: 1px solid #1e293b; border-radius: 8px; padding: 14px 16px; margin-bottom: 10px; }
+      .card-head { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; flex-wrap: wrap; }
+      .title { font-weight: 700; font-size: 15px; color: #f8fafc; flex: 1; }
+      .meta { font-size: 12.5px; color: #94a3b8; margin: 6px 0 10px 0; }
+      .badge { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; white-space: nowrap; }
+      .badge-open { background: rgba(14, 165, 233, 0.16); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.35); }
+      .badge-urgent { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.4); }
+      .btn { display: inline-block; background: #2563eb; color: #fff; text-decoration: none; font-size: 12.5px; font-weight: 700; padding: 7px 14px; border-radius: 6px; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="header">
+        <h1>Vacancy Radar India — All Active Openings (${vacancies.length})</h1>
+        <div class="sub">Read-only verified government &amp; apex circulars &bull; Updated ${escapeEmailHtml(updatedIst)}</div>
+      </div>
+      <input id="q" class="search" type="search" placeholder="Filter by title, organisation (e.g. C-DAC, NFSU, DRDO), or advt number...">
+      <div id="list">${rowsHtml || '<p>No active vacancies found.</p>'}</div>
+    </div>
+    <script>
+      document.getElementById('q').addEventListener('input', function(e) {
+        var term = (e.target.value || '').trim().toLowerCase();
+        var cards = document.querySelectorAll('.card');
+        for (var i = 0; i < cards.length; i++) {
+          var hay = cards[i].getAttribute('data-search') || '';
+          cards[i].style.display = !term || hay.indexOf(term) !== -1 ? 'block' : 'none';
+        }
+      });
+    </script>
+  </body>
+  </html>`;
+}
+
+/**
+ * Handles HTTP GET requests (Health Check, Status, Recent Logs, Test Trigger, Pull Vacancies, Read-Only View All)
  */
 function doGet(e) {
   const action = (e && e.parameter && e.parameter.action) ? e.parameter.action.toUpperCase() : 'STATUS';
 
   try {
+    if (action === 'VIEW_ALL') {
+      return HtmlService.createHtmlOutput(renderPublicReadOnlyVacanciesHtml())
+        .setTitle('All Active Vacancies — Vacancy Radar India')
+        .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+    }
+
     if (action === 'GET_VACANCIES') {
       const vacancies = getAllVacanciesFromSheet();
       return ContentService.createTextOutput(JSON.stringify({
@@ -2788,21 +3336,50 @@ function doPost(e) {
       })).setMimeType(ContentService.MimeType.JSON);
     }
 
+    if (action === 'SETUP_TRIGGERS') {
+      setupTriggers();
+      return ContentService.createTextOutput(JSON.stringify({
+        status: 'SUCCESS',
+        action: 'SETUP_TRIGGERS',
+        message: 'Time-driven triggers installed for 08:00, 14:00, and 20:00 IST.',
+        timestamp: new Date().toISOString()
+      })).setMimeType(ContentService.MimeType.JSON);
+    }
+
     if (action === 'SYNC_VACANCIES' && Array.isArray(payload.vacancies)) {
       const existingMap = getExistingVacanciesMap();
-      let savedCount = 0;
+      const newlySaved = [];
       payload.vacancies.forEach(v => {
         if (!isDuplicate(v, existingMap)) {
           saveVacancyRecord(v);
           existingMap[v.id] = true;
-          savedCount++;
+          newlySaved.push(v);
         }
       });
+
+      let emailDispatched = false;
+      let emailError = null;
+      if (newlySaved.length > 0 && payload.sendEmailOnNew !== false) {
+        try {
+          const closingSoon = checkUpcomingDeadlines(CONFIG.DEFAULT_DEADLINE_DAYS);
+          sendEmailNotification(newlySaved, closingSoon, {
+            recipient: payload.email || getRecipientEmail(),
+            profile: payload.profile || null,
+            sourcesChecked: payload.sourcesChecked || 52
+          });
+          emailDispatched = true;
+        } catch (mailErr) {
+          emailError = mailErr.message;
+        }
+      }
+
       return ContentService.createTextOutput(JSON.stringify({
         status: 'SUCCESS',
         action: 'SYNC_VACANCIES',
-        syncedCount: savedCount,
+        syncedCount: newlySaved.length,
         totalReceived: payload.vacancies.length,
+        emailDispatched,
+        emailError,
         timestamp: new Date().toISOString()
       })).setMimeType(ContentService.MimeType.JSON);
     }
@@ -2835,14 +3412,34 @@ function doPost(e) {
       })).setMimeType(ContentService.MimeType.JSON);
     }
 
+    if (action === 'OWNER_ACTION_ALERT') {
+      const ownerRes = sendOwnerActionRequiredEmail(payload);
+      return ContentService.createTextOutput(JSON.stringify({
+        status: 'SUCCESS',
+        action: 'OWNER_ACTION_ALERT',
+        ...ownerRes,
+        timestamp: new Date().toISOString()
+      })).setMimeType(ContentService.MimeType.JSON);
+    }
+
     if (action === 'SET_CONFIG') {
       if (payload.email && payload.email.includes('@')) {
         PropertiesService.getScriptProperties().setProperty('NOTIFICATION_EMAIL', payload.email.trim());
+      }
+      if (payload.ownerActionEmail && payload.ownerActionEmail.includes('@')) {
+        PropertiesService.getScriptProperties().setProperty('OWNER_ACTION_EMAIL', String(payload.ownerActionEmail).trim());
+      }
+      if (payload.telegramBotToken) {
+        PropertiesService.getScriptProperties().setProperty('TELEGRAM_BOT_TOKEN', String(payload.telegramBotToken).trim());
+      }
+      if (payload.telegramChatId !== undefined) {
+        PropertiesService.getScriptProperties().setProperty('TELEGRAM_CHAT_ID', String(payload.telegramChatId).trim());
       }
       return ContentService.createTextOutput(JSON.stringify({
         status: 'SUCCESS',
         action: 'SET_CONFIG',
         recipient: getRecipientEmail(),
+        ownerActionEmail: getOwnerActionEmail(),
         timestamp: new Date().toISOString()
       })).setMimeType(ContentService.MimeType.JSON);
     }
@@ -2853,6 +3450,15 @@ function doPost(e) {
       }
       if (payload.geminiApiKey) {
         PropertiesService.getScriptProperties().setProperty('GEMINI_API_KEY', String(payload.geminiApiKey).trim());
+      }
+      if (payload.telegramBotToken) {
+        PropertiesService.getScriptProperties().setProperty('TELEGRAM_BOT_TOKEN', String(payload.telegramBotToken).trim());
+      }
+      if (payload.telegramChatId !== undefined) {
+        PropertiesService.getScriptProperties().setProperty('TELEGRAM_CHAT_ID', String(payload.telegramChatId).trim());
+      }
+      if (payload.ownerActionEmail && payload.ownerActionEmail.includes('@')) {
+        PropertiesService.getScriptProperties().setProperty('OWNER_ACTION_EMAIL', String(payload.ownerActionEmail).trim());
       }
 
       // Security Hardening: Scrub all plaintext API keys from Settings sheet

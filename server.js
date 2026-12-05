@@ -13,7 +13,8 @@ import {
   getCorsOrigin,
   setRequestCorsOrigin,
   sendAutomatedDeadlineReminders,
-  runScheduledApexScrape
+  runScheduledApexScrape,
+  startTelegramBotInteractionPoller
 } from './server/context.js';
 import { handleApiRoute } from './server/routes/index.js';
 
@@ -67,7 +68,9 @@ const server = http.createServer(async (req, res) => {
     } else {
       res.writeHead(200, {
         'Content-Type': contentType,
-        'Cache-Control': 'no-cache, no-store, must-revalidate'
+        'Cache-Control': 'no-cache, no-store, must-revalidate',
+        'Pragma': 'no-cache',
+        'Expires': '0'
       });
       res.end(content);
     }
@@ -78,7 +81,8 @@ function startServer(port) {
   const bindHost = process.env.HOST || '127.0.0.1';
   server.listen(port, bindHost, () => {
     console.log(`Vacancy Radar India portal running at: http://localhost:${port} (bound to ${bindHost})`);
-    // Start automated recurring deadline reminder & apex scraper daemon
+    // Start automated recurring deadline reminder, apex scraper & Telegram bot button listener
+    startTelegramBotInteractionPoller();
     setTimeout(() => {
       sendAutomatedDeadlineReminders().catch(err => console.warn('Reminder daemon startup err:', err.message));
       runScheduledApexScrape().catch(err => console.warn('Scheduled apex scraper daemon startup err:', err.message));

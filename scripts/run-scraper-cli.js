@@ -31,7 +31,11 @@ import {
   reconcileVacanciesAndArchive,
   filterUnnotifiedVacancies,
   markVacanciesNotified,
-  dispatchTelegramMessageSafe
+  dispatchTelegramMessageSafe,
+  collectSeriousActionItems,
+  dispatchOwnerActionAlert,
+  resolveNotificationRoleContext,
+  inferVacancyMatchedRole
 } from '../server/context.js';
 
 // Relax TLS rejection for Indian National PKI / Government departmental certificates (.gov.in, .nic.in)
@@ -262,6 +266,7 @@ async function runDailyScraper() {
   // Push to Google Apps Script Webhook
   const webhookUrl = process.env.GOOGLE_WEBHOOK_URL || creds.googleAppsScriptWebhookUrl;
   const secretToken = process.env.WEBHOOK_SECRET_TOKEN || creds.webhookSecretToken;
+  const roleCtx = resolveNotificationRoleContext(defaultProfile);
 
   if (webhookUrl && notifyBatch.length > 0) {
     console.log(`☁️ Pushing ${activeVacancies.length} active vacancies (${notifyBatch.length} new/extended) to Google Apps Script Webhook...`);
@@ -272,6 +277,9 @@ async function runDailyScraper() {
         body: JSON.stringify({
           action: 'SYNC_VACANCIES',
           vacancies: activeVacancies,
+          email: process.env.NOTIFICATION_EMAIL || creds.notificationEmail || 'sagarmc2516@gmail.com',
+          sendEmailOnNew: true,
+          profile: { name: roleCtx.profileName, roles: roleCtx.roles },
           secretToken: secretToken || ''
         }),
         signal: AbortSignal.timeout(20000)
@@ -291,20 +299,27 @@ async function runDailyScraper() {
 
   if (botToken && chatIdStr && notifyBatch.length > 0) {
     console.log(`📬 Dispatching Telegram Digest for ${notifyBatch.length} new/extended notice(s)...`);
+    const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const lines = notifyBatch.slice(0, 8).map((v, i) => {
-      const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
       const tag = v.deadlineExtended ? '🔄 <b>[DEADLINE EXTENDED]</b> ' : '';
+      const roleTag = inferVacancyMatchedRole(v, roleCtx);
       return `${tag}<b>${i + 1}. ${esc(v.organisation)}</b>\n` +
         `📋 <b>${esc(v.title)}</b>\n` +
+        `👔 Matched Role: <i>${esc(roleTag)}</i>\n` +
         `📅 Deadline: <code>${esc(v.dates?.closingDate || 'Open/Rolling')}</code>\n` +
         `🔗 <a href="${esc(v.sourceUrl)}">Official Link</a>`;
     }).join('\n\n');
 
-    const tgMsg = `🛰️ <b>Vacancy Radar India — Daily Discovery Digest</b>\n\n` +
+    const tgMsg = `🛰️ <b>Vacancy Radar India — Daily Discovery Digest</b>\n` +
+      `🎯 <b>Portal Profile:</b> ${esc(roleCtx.profileName)}\n` +
+      `👔 <b>Notified For Role(s):</b> ${esc(roleCtx.rolesSummary)}\n\n` +
       `🆕 New: <b>${pendingNew.length}</b> • 🔄 Extended: <b>${pendingExtended.length}</b> • Active: <b>${activeVacancies.length}</b>\n\n` +
       lines;
 
-    const tgRes = await dispatchTelegramMessageSafe(botToken, chatIdStr, tgMsg, true);
+    const tgRes = await dispatchTelegramMessageSafe(botToken, chatIdStr, tgMsg, true, {
+      includeShowAllButton: true,
+      totalVacancyCount: activeVacancies.length
+    });
     if (tgRes.sentCount > 0) {
       markVacanciesNotified(notifyBatch);
       console.log(`   ✅ Telegram Digest delivered (${tgRes.sentCount} chat(s)).`);
@@ -314,6 +329,24 @@ async function runDailyScraper() {
     }
   } else if (notifyBatch.length === 0) {
     console.log('ℹ️ Zero unnotified/extended vacancies; duplicate Telegram digest suppressed.');
+  }
+
+  // Escalate serious actions (<=3d deadlines, corrigenda, blocked portals, manual reviews) strictly to owner email
+  const seriousSummary = collectSeriousActionItems({
+    activeVacancies,
+    extendedVacancies,
+    portalErrors: runReport.errors,
+    todayIso: istToday
+  });
+  if (webhookUrl && seriousSummary.hasSeriousActions) {
+    const ownerEmail = (process.env.OWNER_ACTION_EMAIL || creds.ownerActionEmail || 'sagarmc2516@gmail.com').trim();
+    console.log(`🚨 Serious actions detected; notifying owner (${ownerEmail})...`);
+    const ownerRes = await dispatchOwnerActionAlert(webhookUrl, secretToken, {
+      ...seriousSummary,
+      ownerEmail,
+      source: 'GitHub Actions Cloud Radar'
+    });
+    console.log(`   Owner escalation result:`, ownerRes.dispatched ? `Sent to ${ownerEmail}` : (ownerRes.response?.reason || ownerRes.reason || ownerRes.error || 'Skipped'));
   }
 
   console.log('\n🏁 Deterministic runner completed successfully.\n');

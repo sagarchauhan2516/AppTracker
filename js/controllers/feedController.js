@@ -438,6 +438,7 @@ export function renderVacancies(app) {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               vacancy: vac,
+              profile: activeProfile ? { name: activeProfile.name, roles: activeProfile.roles } : undefined,
               chatId: activeProfile?.scheduleSettings?.telegramChatId || undefined
             })
           });

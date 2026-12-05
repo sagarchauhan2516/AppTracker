@@ -2,6 +2,24 @@ import { storageService } from '../../services/storageService.js';
 import { showConfirmationBanner } from '../../services/notificationService.js';
 import { escapeHtml } from '../../utils/htmlUtils.js';
 
+function parseTgChatIdsClient(raw) {
+  const tokens = String(raw || '').split(/[\s,;]+/).map(s => s.trim()).filter(Boolean);
+  const validIds = [];
+  const invalidIds = [];
+  const seen = new Set();
+  for (const token of tokens) {
+    const key = token.startsWith('@') ? token.toLowerCase() : token;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (/^-?\d{4,20}$/.test(token) || /^@[A-Za-z][A-Za-z0-9_]{3,31}$/.test(token)) {
+      validIds.push(token);
+    } else {
+      invalidIds.push(token);
+    }
+  }
+  return { validIds, invalidIds };
+}
+
 export function renderSettingsTab(profile) {
     const schedule = profile.scheduleSettings || {
       preset: 'THRICE_DAILY',
@@ -49,26 +67,29 @@ export function renderSettingsTab(profile) {
               <button type="button" id="btnSendDailyDigest" class="btn btn-primary btn-sm" style="background: #0284c7; border-color: #0284c7; font-weight: 600;">
                 <i data-lucide="mail" class="icon icon-sm"></i> Send Daily Digest Now
               </button>
+              <button type="button" id="btnSendAllTelegram" class="btn btn-outline btn-sm" style="color: #34d399; border-color: rgba(52, 211, 153, 0.45); font-weight: 600;" title="Send every active vacancy in chunked Telegram messages">
+                <i data-lucide="list" class="icon icon-sm"></i> Send All Active to Telegram
+              </button>
             </div>
           </div>
 
           <!-- Quick 3-Step Setup Guide Banner -->
           <div style="background: rgba(56, 189, 248, 0.07); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 8px; padding: 0.75rem 1rem; margin-bottom: 1rem; font-size: 0.78rem; line-height: 1.55;">
             <div style="font-weight: 700; color: #38bdf8; margin-bottom: 0.3rem; display: flex; align-items: center; gap: 0.4rem;">
-              <i data-lucide="info" class="icon icon-sm"></i> <span>Quick Setup in 3 Easy Steps (Required by Telegram Anti-Spam Security):</span>
+              <i data-lucide="info" class="icon icon-sm"></i> <span>How to Add Yourself or Friends (Without Accessing Their Account):</span>
             </div>
             <div style="color: var(--text-secondary); display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.75rem;">
               <div>
-                <strong style="color: var(--text-main);">1. Start the Bot:</strong><br>
-                Open <a href="https://t.me/vacancy_radar1_bot" target="_blank" rel="noopener noreferrer" style="color: #38bdf8; text-decoration: underline; font-weight: 700;">@vacancy_radar1_bot</a> and tap <strong>START</strong>. Telegram security requires users to initiate the conversation first.
+                <strong style="color: var(--text-main);">1. Share Bot Link With Friend:</strong><br>
+                Send <a href="https://t.me/vacancy_radar1_bot" target="_blank" rel="noopener noreferrer" style="color: #38bdf8; text-decoration: underline; font-weight: 700;">https://t.me/vacancy_radar1_bot</a> to your friend and ask them to tap <strong>START</strong> once on their phone.
               </div>
               <div>
-                <strong style="color: var(--text-main);">2. Auto-Detect Your ID:</strong><br>
-                Click the <strong>"Auto-Detect ID"</strong> button below. The system automatically reads your unique numeric ID from Telegram and saves it.
+                <strong style="color: var(--text-main);">2. Auto-Detect &amp; Merge ID:</strong><br>
+                Click <strong>"Auto-Detect ID"</strong> below. Your friend's name &amp; ID appear automatically so you can click <strong>+ Add ID</strong> alongside yours.
               </div>
               <div>
-                <strong style="color: var(--text-main);">3. Test &amp; Verify:</strong><br>
-                Click <strong>"Test Telegram Connection"</strong> to verify live message delivery.
+                <strong style="color: var(--text-main);">3. Save &amp; Sync Cloud:</strong><br>
+                Click <strong>"Test Telegram Connection"</strong>, then click <strong>"Save Automation Settings &amp; Sync Cloud"</strong> at the bottom of this tab.
               </div>
             </div>
           </div>
@@ -109,8 +130,9 @@ export function renderSettingsTab(profile) {
                 </button>
               </div>
               <small style="display: block; font-size: 0.72rem; color: var(--text-muted); margin-top: 0.3rem;">
-                Configured separately per profile. Enter multiple comma-separated IDs (personal users, groups, or channels).
+                Configured separately per profile. Enter multiple comma-separated IDs (personal users, groups, or <code>@channel</code>).
               </small>
+              <div id="tgRecipientChips" style="display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.45rem;"></div>
             </div>
           </div>
         </div>
@@ -173,9 +195,13 @@ export function renderSettingsTab(profile) {
           </div>
         </div>
 
-        <div style="display: flex; justify-content: flex-end; gap: 0.75rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; padding-top: 0.5rem;">
+          <label style="display: flex; align-items: center; gap: 0.45rem; cursor: pointer; font-size: 0.82rem; color: var(--text-main); font-weight: 600;">
+            <input type="checkbox" id="chkApplyAlertsAllProfiles" checked>
+            <span>Apply this Email &amp; Telegram Chat ID(s) to <strong>ALL</strong> role profiles at once</span>
+          </label>
           <button type="button" id="btnSaveScheduleAndSettings" class="btn btn-primary" style="font-weight: 600;">
-            <i data-lucide="save" class="icon icon-sm"></i> Save Automation Settings
+            <i data-lucide="save" class="icon icon-sm"></i> Save Automation Settings &amp; Sync Cloud
           </button>
         </div>
       </div>
@@ -214,6 +240,8 @@ export function bindSettingsTabEvents(container, ctx) {
         .map(e => e.trim())
         .filter(e => e && e.includes('@'));
 
+      const applyToAll = document.getElementById('chkApplyAlertsAllProfiles')?.checked !== false;
+
       ctx.currentProfile.scheduleSettings = {
         preset,
         hours,
@@ -226,6 +254,17 @@ export function bindSettingsTabEvents(container, ctx) {
       };
 
       storageService.saveProfile(ctx.currentProfile);
+      const syncedProfiles = applyToAll
+        ? storageService.applyAlertChannelsToAllProfiles({
+            emailAddress: email,
+            telegramChatId: tgChatId,
+            emailAlertsEnabled: emailAlerts,
+            telegramAlertsEnabled: Boolean(tgChatId)
+          })
+        : storageService.getProfiles();
+      if (applyToAll) {
+        ctx.currentProfile = storageService.getActiveProfile();
+      }
 
       // Persist all tokens permanently
       const credPayload = {};
@@ -240,12 +279,33 @@ export function bindSettingsTabEvents(container, ctx) {
       if (email && email.includes('@')) {
         persistCredentials('notificationEmail', email);
         credPayload.notificationEmail = email;
-        const webhookUrl = storageService.getProviderConfig()?.googleAppsScriptWebhookUrl?.trim();
-        if (webhookUrl) {
+      }
+
+      const webhookUrl = storageService.getProviderConfig()?.googleAppsScriptWebhookUrl?.trim();
+      if (webhookUrl && (email?.includes('@') || tgToken || tgChatId !== undefined)) {
+        fetch('/api/sync-webhook', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            url: webhookUrl,
+            payload: {
+              action: 'SET_CONFIG',
+              email: email && email.includes('@') ? email : undefined,
+              telegramBotToken: tgToken || undefined,
+              telegramChatId: tgChatId !== undefined ? tgChatId : undefined,
+              ownerActionEmail: 'sagarmc2516@gmail.com'
+            }
+          })
+        }).catch(() => {});
+
+        if (applyToAll && Array.isArray(syncedProfiles) && syncedProfiles.length > 0) {
           fetch('/api/sync-webhook', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ url: webhookUrl, payload: { action: 'SET_CONFIG', email } })
+            body: JSON.stringify({
+              url: webhookUrl,
+              payload: { action: 'SYNC_PROFILES', profiles: syncedProfiles }
+            })
           }).catch(() => {});
         }
       }
@@ -260,7 +320,9 @@ export function bindSettingsTabEvents(container, ctx) {
 
       showConfirmationBanner(
         'Automation & API Credentials Saved',
-        `Schedule, Telegram Bot Token, Chat ID, and Email saved permanently to disk and browser.`,
+        applyToAll
+          ? `Applied Email & Telegram targets across all ${syncedProfiles.length} role profiles and synced permanently.`
+          : `Schedule, Telegram Bot Token, Chat ID, and Email saved permanently to disk and browser.`,
         'success',
         3000
       );
@@ -278,20 +340,72 @@ export function bindSettingsTabEvents(container, ctx) {
     });
 
     const tgChatInput = document.getElementById('inputTelegramChatId');
-    const syncProfileTgChat = (val) => {
-      if (ctx.currentProfile) {
-        if (!ctx.currentProfile.scheduleSettings) ctx.currentProfile.scheduleSettings = {};
-        ctx.currentProfile.scheduleSettings.telegramChatId = val;
-        ctx.currentProfile.scheduleSettings.telegramAlertsEnabled = Boolean(val);
-        storageService.saveProfile(ctx.currentProfile);
+    const tgChipsContainer = document.getElementById('tgRecipientChips');
+
+    const renderTgRecipientChips = (rawVal) => {
+      if (!tgChipsContainer) return;
+      const { validIds, invalidIds } = parseTgChatIdsClient(rawVal);
+      if (validIds.length === 0 && invalidIds.length === 0) {
+        tgChipsContainer.innerHTML = `<span style="font-size: 0.72rem; color: var(--text-muted);">No Telegram targets configured yet.</span>`;
+        return;
       }
-      persistCredentials('telegramChatId', val);
+
+      const validHtml = validIds.map(id => `
+        <span style="display: inline-flex; align-items: center; gap: 0.3rem; background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.35); color: #38bdf8; border-radius: 999px; padding: 0.15rem 0.55rem; font-size: 0.72rem; font-family: var(--font-mono);">
+          <span>${escapeHtml(id)}</span>
+          <button type="button" class="btn-remove-tg-chip" data-tg-id="${escapeHtml(id)}" title="Remove ${escapeHtml(id)}" style="background: none; border: none; color: inherit; cursor: pointer; padding: 0; line-height: 1; font-weight: 700;">&times;</button>
+        </span>
+      `).join('');
+
+      const invalidHtml = invalidIds.map(id => `
+        <span title="Expected numeric ID (e.g. 5451190370 or -100...) or @channel" style="display: inline-flex; align-items: center; gap: 0.3rem; background: rgba(244, 63, 94, 0.12); border: 1px solid rgba(244, 63, 94, 0.35); color: #fb7185; border-radius: 999px; padding: 0.15rem 0.55rem; font-size: 0.72rem; font-family: var(--font-mono);">
+          <span>⚠ ${escapeHtml(id)}</span>
+          <button type="button" class="btn-remove-tg-chip" data-tg-id="${escapeHtml(id)}" title="Remove invalid token" style="background: none; border: none; color: inherit; cursor: pointer; padding: 0; line-height: 1; font-weight: 700;">&times;</button>
+        </span>
+      `).join('');
+
+      tgChipsContainer.innerHTML = validHtml + invalidHtml;
     };
 
-    tgChatInput?.addEventListener('input', (e) => syncProfileTgChat(e.target.value.trim()));
-    tgChatInput?.addEventListener('change', (e) => syncProfileTgChat(e.target.value.trim()));
+    const syncProfileTgChat = (val) => {
+      const normalized = parseTgChatIdsClient(val).validIds.join(', ') || val.trim();
+      if (ctx.currentProfile) {
+        if (!ctx.currentProfile.scheduleSettings) ctx.currentProfile.scheduleSettings = {};
+        ctx.currentProfile.scheduleSettings.telegramChatId = normalized;
+        ctx.currentProfile.scheduleSettings.telegramAlertsEnabled = Boolean(normalized);
+        storageService.saveProfile(ctx.currentProfile);
+      }
+      persistCredentials('telegramChatId', normalized);
+      renderTgRecipientChips(val);
+    };
 
-    // Auto-Detect Telegram Chat ID from Recent Updates
+    if (tgChatInput) {
+      renderTgRecipientChips(tgChatInput.value);
+    }
+
+    tgChipsContainer?.addEventListener('click', (e) => {
+      const removeBtn = e.target.closest('.btn-remove-tg-chip');
+      if (!removeBtn || !tgChatInput) return;
+      const targetToRemove = removeBtn.getAttribute('data-tg-id');
+      const remaining = String(tgChatInput.value || '')
+        .split(/[\s,;]+/)
+        .map(s => s.trim())
+        .filter(tok => tok && tok !== targetToRemove);
+      const nextVal = remaining.join(', ');
+      tgChatInput.value = nextVal;
+      syncProfileTgChat(nextVal);
+    });
+
+    tgChatInput?.addEventListener('input', (e) => syncProfileTgChat(e.target.value.trim()));
+    tgChatInput?.addEventListener('change', (e) => {
+      const cleaned = parseTgChatIdsClient(e.target.value).validIds.join(', ');
+      if (cleaned && e.target.value.trim() !== cleaned) {
+        e.target.value = cleaned;
+      }
+      syncProfileTgChat(e.target.value.trim());
+    });
+
+    // Auto-Detect Telegram Chat IDs from Recent Updates
     document.getElementById('btnDetectTelegramChatId')?.addEventListener('click', async () => {
       const btn = document.getElementById('btnDetectTelegramChatId');
       const statusDiv = document.getElementById('statusTelegram');
@@ -319,39 +433,63 @@ export function bindSettingsTabEvents(container, ctx) {
         const res = await fetch('/api/telegram-get-updates', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ botToken: token })
+          body: JSON.stringify({ botToken: token, autoMerge: false })
         });
         const data = await res.json();
 
         if (statusDiv) {
-          if (data.success && data.latestChatId) {
-            let combinedChatIds = String(data.latestChatId);
+          const discovered = Array.isArray(data.discoveredChats) ? data.discoveredChats : [];
+          if (data.success && discovered.length > 0) {
+            const currentExisting = parseTgChatIdsClient(chatInput?.value || '').validIds;
+            const merged = parseTgChatIdsClient([...currentExisting, ...discovered.map(c => c.id)]).validIds;
+            const combinedChatIds = merged.join(', ');
             if (chatInput) {
-              const currentVal = (chatInput.value || '').trim();
-              if (currentVal) {
-                const existing = currentVal.split(/[,;\s]+/).map(s => s.trim()).filter(Boolean);
-                if (!existing.includes(String(data.latestChatId))) {
-                  existing.push(String(data.latestChatId));
-                  combinedChatIds = existing.join(', ');
-                } else {
-                  combinedChatIds = currentVal;
-                }
-              }
               chatInput.value = combinedChatIds;
             }
-
             syncProfileTgChat(combinedChatIds);
-            const userTitle = data.latestChat?.title || data.latestChat?.first_name || 'Personal User';
+
+            const discoveredRowsHtml = discovered.map(c => {
+              const isLinked = merged.includes(String(c.id));
+              return `
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.35rem 0.5rem; background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 6px; font-size: 0.76rem;">
+                  <div>
+                    <strong>${escapeHtml(c.title)}</strong>
+                    <span style="color: var(--text-muted);">(${escapeHtml(c.type || 'chat')})</span>
+                    <code style="margin-left: 0.35rem;">${escapeHtml(c.id)}</code>
+                  </div>
+                  <button type="button" class="btn btn-outline btn-xs btn-toggle-discovered-tg" data-tg-id="${escapeHtml(c.id)}" style="font-weight: 600; ${isLinked ? 'color: #34d399; border-color: rgba(52, 211, 153, 0.4);' : 'color: #38bdf8; border-color: rgba(56, 189, 248, 0.4);'}">
+                    ${isLinked ? 'Linked ✓' : '+ Add ID'}
+                  </button>
+                </div>
+              `;
+            }).join('');
+
             statusDiv.innerHTML = `
               <div class="alert-box alert-box-success">
-                <strong>Chat ID Successfully Detected &amp; Linked to "${escapeHtml(ctx.currentProfile.name)}"!</strong><br>
-                Latest Chat: <code>${data.latestChatId}</code> (${userTitle})<br>
-                Active Chat ID(s) for this Profile: <code>${escapeHtml(combinedChatIds)}</code><br>
-                <span style="color: var(--text-secondary); font-size: 0.76rem; display: block; margin-top: 0.35rem;">
-                  Saved automatically to disk. Click <strong>"Test Telegram Connection"</strong> to verify live delivery across all target accounts!
+                <strong>Discovered ${discovered.length} Telegram Chat(s) &amp; Linked to "${escapeHtml(ctx.currentProfile.name)}"!</strong>
+                <div style="display: flex; flex-direction: column; gap: 0.35rem; margin-top: 0.5rem;">
+                  ${discoveredRowsHtml}
+                </div>
+                <span style="color: var(--text-secondary); font-size: 0.75rem; display: block; margin-top: 0.45rem;">
+                  Active Targets (${merged.length}): <code>${escapeHtml(combinedChatIds)}</code>. Click <strong>"Test Telegram Connection"</strong> to verify live delivery!
                 </span>
               </div>
             `;
+
+            statusDiv.querySelectorAll('.btn-toggle-discovered-tg').forEach(toggleBtn => {
+              toggleBtn.addEventListener('click', () => {
+                const tid = toggleBtn.getAttribute('data-tg-id');
+                if (!tid || !chatInput) return;
+                const cur = parseTgChatIdsClient(chatInput.value).validIds;
+                const next = cur.includes(tid) ? cur.filter(x => x !== tid) : [...cur, tid];
+                chatInput.value = next.join(', ');
+                syncProfileTgChat(chatInput.value);
+                const nowLinked = next.includes(tid);
+                toggleBtn.textContent = nowLinked ? 'Linked ✓' : '+ Add ID';
+                toggleBtn.style.color = nowLinked ? '#34d399' : '#38bdf8';
+                toggleBtn.style.borderColor = nowLinked ? 'rgba(52, 211, 153, 0.4)' : 'rgba(56, 189, 248, 0.4)';
+              });
+            });
           } else {
             const botUrl = data.botUrl || 'https://t.me/vacancy_radar1_bot';
             const botUsername = data.botUser?.username || 'vacancy_radar1_bot';
@@ -359,10 +497,10 @@ export function bindSettingsTabEvents(container, ctx) {
               <div style="background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35); border-radius: 6px; padding: 0.85rem; color: #fbbf24; font-size: 0.82rem; line-height: 1.5;">
                 <strong>No Messages Found Yet for @${botUsername}</strong><br>
                 <span style="color: var(--text-secondary); font-size: 0.78rem; display: block; margin-top: 0.3rem;">
-                  Telegram bots cannot message users until the user initiates the conversation:<br>
-                  <strong>Step 1:</strong> Have the new user open <a href="${botUrl}" target="_blank" rel="noopener noreferrer" style="color: #38bdf8; font-weight: 700; text-decoration: underline;">@${botUsername} in Telegram</a>.<br>
-                  <strong>Step 2:</strong> Tap the <strong>START</strong> button at the bottom (or send /start).<br>
-                  <strong>Step 3:</strong> Click <strong>"Auto-Detect ID"</strong> here to append their ID automatically!
+                  Telegram bots cannot message users until each person initiates the chat once:<br>
+                  <strong>Step 1:</strong> Have the user open <a href="${botUrl}" target="_blank" rel="noopener noreferrer" style="color: #38bdf8; font-weight: 700; text-decoration: underline;">@${botUsername} in Telegram</a>.<br>
+                  <strong>Step 2:</strong> Tap <strong>START</strong> (or add the bot to your Group/Channel).<br>
+                  <strong>Step 3:</strong> Click <strong>"Auto-Detect ID"</strong> here to merge all new IDs automatically!
                 </span>
               </div>
             `;
@@ -487,6 +625,61 @@ export function bindSettingsTabEvents(container, ctx) {
       }
     });
 
+    // Send All Active Vacancies to Telegram Now
+    document.getElementById('btnSendAllTelegram')?.addEventListener('click', async () => {
+      const btn = document.getElementById('btnSendAllTelegram');
+      const statusDiv = document.getElementById('statusTelegram');
+      const vacancies = storageService.getVacancies();
+      const token = document.getElementById('inputTelegramBotToken')?.value.trim();
+      const chatId = document.getElementById('inputTelegramChatId')?.value.trim();
+
+      btn.disabled = true;
+      const origText = btn.innerHTML;
+      btn.innerHTML = '<i data-lucide="loader-2" class="icon icon-sm spin"></i> Sending All...';
+      if (typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons();
+      if (statusDiv) {
+        statusDiv.style.display = 'block';
+        statusDiv.innerHTML = `<div class="alert-box alert-box-cyan">Sending all ${vacancies.length} active vacancies to Telegram in clean chunks...</div>`;
+      }
+
+      try {
+        const res = await fetch('/api/send-all-vacancies-telegram', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            botToken: token || undefined,
+            chatId: chatId || undefined,
+            vacancies,
+            profile: ctx.currentProfile
+          })
+        });
+        const data = await res.json();
+        if (statusDiv) {
+          if (data.success) {
+            statusDiv.innerHTML = `
+              <div class="alert-box alert-box-success">
+                <strong>Sent All ${data.totalVacancies} Active Vacancies!</strong><br>
+                <span style="color: var(--text-secondary); font-size: 0.76rem;">
+                  Delivered across ${data.chunksSent} message chunk(s) to ${data.sentToTargets} of ${data.totalTargets} Telegram target(s).
+                </span>
+              </div>
+            `;
+            showConfirmationBanner('All Vacancies Sent', `Delivered all ${data.totalVacancies} active vacancies to Telegram.`, 'success', 3000);
+          } else {
+            statusDiv.innerHTML = `<div class="alert-box alert-box-error">Failed to broadcast all vacancies: ${escapeHtml((data.errors || []).join(' | ') || 'Check Telegram credentials')}</div>`;
+          }
+        }
+      } catch (err) {
+        if (statusDiv) {
+          statusDiv.innerHTML = `<div class="alert-box alert-box-error">Network error: ${escapeHtml(err.message)}</div>`;
+        }
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = origText;
+        if (typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons();
+      }
+    });
+
     // Send Daily Digest Now
     document.getElementById('btnSendDailyDigest')?.addEventListener('click', async () => {
       const btn = document.getElementById('btnSendDailyDigest');
@@ -512,9 +705,12 @@ export function bindSettingsTabEvents(container, ctx) {
 
         if (statusDiv) {
           if (data.success) {
+            const tgSummary = data.sentToTelegram
+              ? `Pushed to ${data.successCount || 1} of ${data.totalTargets || 1} Telegram target(s).`
+              : 'Digest compiled (configure Telegram credentials to enable auto-push).';
             statusDiv.innerHTML = `
               <div class="alert-box alert-box-success">
-                <strong>Daily Digest Generated!</strong> ${data.sentToTelegram ? 'Successfully pushed to your Telegram channel.' : 'Digest compiled (configure Telegram credentials to enable auto-push).'}<br>
+                <strong>Daily Digest Generated!</strong> ${tgSummary}<br>
                 <details style="margin-top: 0.4rem; cursor: pointer;">
                   <summary style="font-size: 0.76rem; color: #38bdf8;">View Digest Content Preview</summary>
                   <pre style="background: var(--bg-surface); padding: 0.5rem; border-radius: 4px; font-size: 0.72rem; color: var(--text-main); white-space: pre-wrap; margin-top: 0.3rem;">${escapeHtml(data.digestText)}</pre>

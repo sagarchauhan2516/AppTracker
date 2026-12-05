@@ -46,92 +46,6 @@
     "isTestData": false
   },
   {
-    "id": "vac-scraped-Y3Npci5yZXMuaW46RW",
-    "title": "Engagement of Project personnel through 'Walk in interview' under the Project CSIR Jigyasa: Bridging scientists and school students for R&D Outreach and Innovation” (HCP002601) at CSIR-HRDG, New Delhi (Walk in Interview on 30/11/2026)",
-    "organisation": "Council of Scientific and Industrial Research (CSIR)",
-    "domain": "csir.res.in",
-    "sourceCategory": "OFFICIAL_EMPLOYER",
-    "sector": "Autonomous Govt Institution",
-    "advertisementNumber": "HRDG/JIGYASA/01/2026",
-    "sourceUrl": "https://www.csir.res.in/sites/default/files/2026-11/jigyasa_proj_staff_advt_eng.pdf",
-    "evidenceUrl": "https://www.csir.res.in/en/career-opportunities/recruitment",
-    "officialNoticePdfUrl": "https://www.csir.res.in/sites/default/files/2026-11/jigyasa_proj_staff_advt_eng.pdf",
-    "extractedSnippet": "3 Engagement of Project personnel through 'Walk in interview' under the Project CSIR Jigyasa: Bridging scientists and school students for R&D Outreach and Innovation” (HCP002601) at CSIR-HRDG, New Delhi (Walk in Interview on 30/11/2026) HRDG/JIGYASA/01/2026 30-11-2026 Details jigyasa_proj_staff_advt_eng.pdf (568.28 KB)",
-    "dates": {
-      "publishedAt": "2026-11-30",
-      "closingDate": "2026-11-30"
-    },
-    "qualifications": [
-      "Relevant Technical / Graduate Degree as per Official Notification"
-    ],
-    "verification": {
-      "status": "OFFICIALLY_VERIFIED",
-      "sourceDomain": "csir.res.in",
-      "officialNoticePdfUrl": "https://www.csir.res.in/sites/default/files/2026-11/jigyasa_proj_staff_advt_eng.pdf",
-      "applicationUrl": "https://www.csir.res.in/sites/default/files/2026-11/jigyasa_proj_staff_advt_eng.pdf",
-      "evidenceUrl": "https://www.csir.res.in/en/career-opportunities/recruitment",
-      "confidenceScore": 100,
-      "verifiedAt": "2026-11-30T10:40:54.255Z",
-      "confirmedFacts": [
-        "ORIGINAL_APEX_PORTAL",
-        "OFFICIAL_CIRCULAR_CONFIRMED",
-        "OFFICIAL_GOV_DOMAIN"
-      ]
-    },
-    "provenance": {
-      "providerId": "prov-apex-scraper",
-      "providerName": "Apex Web Scraper (Council of Scientific and Industrial Research (CSIR))",
-      "scrapedFrom": "https://www.csir.res.in/en/career-opportunities/recruitment",
-      "discoveredAt": "2026-11-30T10:40:54.255Z"
-    },
-    "isLiveDiscovered": true,
-    "isTestData": false,
-    "employmentType": "Contractual"
-  },
-  {
-    "id": "vac-scraped-Y3Npci5yZXMuaW46QW",
-    "title": "Advertisement for the post of Director, CSIR- National Chemical Laboratory (CSIR-NCL), Pune [Last Date: 30/11/2026]",
-    "organisation": "Council of Scientific and Industrial Research (CSIR)",
-    "domain": "csir.res.in",
-    "sourceCategory": "OFFICIAL_EMPLOYER",
-    "sector": "Autonomous Govt Institution",
-    "advertisementNumber": "",
-    "sourceUrl": "https://www.csir.res.in/sites/default/files/2026-09/advert_director_csir-ncl_eng.pdf",
-    "evidenceUrl": "https://www.csir.res.in/en/career-opportunities/recruitment",
-    "officialNoticePdfUrl": "https://www.csir.res.in/sites/default/files/2026-09/advert_director_csir-ncl_eng.pdf",
-    "extractedSnippet": "5 Advertisement for the post of Director, CSIR- National Chemical Laboratory (CSIR-NCL), Pune [Last Date: 30/11/2026] 04/2026 30-11-2026 Details advert_director_csir-ncl_eng.pdf (209.59 KB)",
-    "dates": {
-      "publishedAt": "2026-11-30",
-      "closingDate": "2026-11-30"
-    },
-    "qualifications": [
-      "Relevant Technical / Graduate Degree as per Official Notification"
-    ],
-    "verification": {
-      "status": "OFFICIALLY_VERIFIED",
-      "sourceDomain": "csir.res.in",
-      "officialNoticePdfUrl": "https://www.csir.res.in/sites/default/files/2026-09/advert_director_csir-ncl_eng.pdf",
-      "applicationUrl": "https://www.csir.res.in/sites/default/files/2026-09/advert_director_csir-ncl_eng.pdf",
-      "evidenceUrl": "https://www.csir.res.in/en/career-opportunities/recruitment",
-      "confidenceScore": 100,
-      "verifiedAt": "2026-11-30T10:40:54.256Z",
-      "confirmedFacts": [
-        "ORIGINAL_APEX_PORTAL",
-        "OFFICIAL_CIRCULAR_CONFIRMED",
-        "OFFICIAL_GOV_DOMAIN"
-      ]
-    },
-    "provenance": {
-      "providerId": "prov-apex-scraper",
-      "providerName": "Apex Web Scraper (Council of Scientific and Industrial Research (CSIR))",
-      "scrapedFrom": "https://www.csir.res.in/en/career-opportunities/recruitment",
-      "discoveredAt": "2026-11-30T10:40:54.257Z"
-    },
-    "isLiveDiscovered": true,
-    "isTestData": false,
-    "employmentType": "Permanent / Regular"
-  },
-  {
     "id": "vac-scraped-cmFjLmdvdi5pbjpSZX",
     "title": "Requirement of Valid GATE Score for Direct Recruitment of Scientist 'B' (Group A Gazetted) post in Defence Research & Development Service (DRDS) cadre of DRDO",
     "organisation": "Defence Research and Development Organisation (DRDO RAC)",
@@ -200,7 +114,7 @@
       "applicationUrl": "https://upsconline.nic.in/",
       "evidenceUrl": "https://upsc.gov.in/advertisements/",
       "confidenceScore": 100,
-      "verifiedAt": "2026-11-30T10:40:59.189Z",
+      "verifiedAt": "2026-12-05T08:42:27.600Z",
       "confirmedFacts": [
         "ORIGINAL_APEX_PORTAL",
         "OFFICIAL_CIRCULAR_CONFIRMED",
@@ -211,7 +125,7 @@
       "providerId": "prov-apex-scraper",
       "providerName": "Apex Web Scraper (Union Public Service Commission (UPSC))",
       "scrapedFrom": "https://upsc.gov.in/advertisements/",
-      "discoveredAt": "2026-11-30T10:40:59.189Z"
+      "discoveredAt": "2026-12-05T08:42:27.600Z"
     },
     "isLiveDiscovered": true,
     "isTestData": false,
@@ -243,7 +157,7 @@
       "applicationUrl": "https://www.powergrid.in/job-opportunities",
       "evidenceUrl": "https://www.powergrid.in/job-opportunities",
       "confidenceScore": 100,
-      "verifiedAt": "2026-11-30T10:40:54.591Z",
+      "verifiedAt": "2026-12-05T08:42:22.964Z",
       "confirmedFacts": [
         "ORIGINAL_APEX_PORTAL",
         "OFFICIAL_CIRCULAR_CONFIRMED",
@@ -254,152 +168,11 @@
       "providerId": "prov-apex-scraper",
       "providerName": "Official Apex Web Scraper (POWERGRID)",
       "scrapedFrom": "https://www.powergrid.in/job-opportunities",
-      "discoveredAt": "2026-11-30T10:40:54.591Z"
+      "discoveredAt": "2026-12-05T08:42:22.964Z"
     },
     "isLiveDiscovered": true,
     "isTestData": false,
     "employmentType": "Apprentice / Trainee"
-  },
-  {
-    "id": "nfsu-bmZzdS5hYy5pbjpSZW",
-    "title": "Recruitment for various Non Teaching positions (Contractual) at NFSU Varanasi Campus (Last Date: 30/11/2026)",
-    "organisation": "National Forensic Sciences University (NFSU)",
-    "domain": "nfsu.ac.in",
-    "sourceCategory": "OFFICIAL_EMPLOYER",
-    "sector": "Autonomous Govt Institution",
-    "advertisementNumber": "",
-    "location": {
-      "city": "NFSU Varanasi Campus",
-      "state": ""
-    },
-    "sourceUrl": "https://forms.gle/ooFALsPhmVrt3VK18",
-    "evidenceUrl": "https://nfsu.ac.in/Contractual_Recruitment",
-    "officialNoticePdfUrl": "https://beta.nfsu.ac.in/data/pdfs/Contarctual_Recruitment/Detailed Advertisement for various Non-Teaching Positions_varanasi.pdf",
-    "extractedSnippet": "Recruitment for various Non Teaching positions (Contractual) at NFSU Varanasi Campus (Last Date: 30/11/2026) Google Form Link: https://forms.gle/ooFALsPhmVrt3VK18 Last Updated: 23/11/2026 Recruitment for various Non Teaching positions (Contractual) at NFSU Varanasi Campus (Last D",
-    "dates": {
-      "publishedAt": "2026-11-23",
-      "closingDate": "2026-11-30"
-    },
-    "qualifications": [
-      "Relevant Technical / Graduate Degree as per Official Notification"
-    ],
-    "verification": {
-      "status": "OFFICIALLY_VERIFIED",
-      "sourceDomain": "nfsu.ac.in",
-      "officialNoticePdfUrl": "https://beta.nfsu.ac.in/data/pdfs/Contarctual_Recruitment/Detailed Advertisement for various Non-Teaching Positions_varanasi.pdf",
-      "applicationUrl": "https://forms.gle/ooFALsPhmVrt3VK18",
-      "evidenceUrl": "https://nfsu.ac.in/Contractual_Recruitment",
-      "confidenceScore": 100,
-      "verifiedAt": "2026-11-30T10:40:54.400Z",
-      "confirmedFacts": [
-        "ORIGINAL_APEX_PORTAL",
-        "OFFICIAL_CIRCULAR_CONFIRMED",
-        "OFFICIAL_GOV_DOMAIN"
-      ]
-    },
-    "provenance": {
-      "providerId": "prov-apex-scraper",
-      "providerName": "Official Apex Web Scraper (NFSU Career Portal)",
-      "scrapedFrom": "https://nfsu.ac.in/Contractual_Recruitment",
-      "discoveredAt": "2026-11-30T10:40:54.400Z"
-    },
-    "isLiveDiscovered": true,
-    "isTestData": false,
-    "employmentType": "Contractual"
-  },
-  {
-    "id": "nfsu-bmZzdS5hYy5pbjpFbm",
-    "title": "Engagement of Site Engineer (contractual) at NFSU Guwahati Campus (Last Date: 30/11/2026)",
-    "organisation": "National Forensic Sciences University (NFSU)",
-    "domain": "nfsu.ac.in",
-    "sourceCategory": "OFFICIAL_EMPLOYER",
-    "sector": "Autonomous Govt Institution",
-    "advertisementNumber": "",
-    "location": {
-      "city": "NFSU Guwahati Campus",
-      "state": ""
-    },
-    "sourceUrl": "https://beta.nfsu.ac.in/data/pdfs/Contarctual_Recruitment/20261120141454.pdf",
-    "evidenceUrl": "https://nfsu.ac.in/Contractual_Recruitment",
-    "officialNoticePdfUrl": "https://beta.nfsu.ac.in/data/pdfs/Contarctual_Recruitment/20261120141454.pdf",
-    "extractedSnippet": "Engagement of Site Engineer (contractual) at NFSU Guwahati Campus (Last Date: 30/11/2026) Engagement of Site Engineer (contractual) at NFSU Guwahati Campus (Last Date: 30/11/2026) Last Updated: 20/11/2026",
-    "dates": {
-      "publishedAt": "2026-11-20",
-      "closingDate": "2026-11-30"
-    },
-    "qualifications": [
-      "B.E. / B.Tech in Computer Engineering / Information Technology / ECE"
-    ],
-    "verification": {
-      "status": "OFFICIALLY_VERIFIED",
-      "sourceDomain": "nfsu.ac.in",
-      "officialNoticePdfUrl": "https://beta.nfsu.ac.in/data/pdfs/Contarctual_Recruitment/20261120141454.pdf",
-      "applicationUrl": "https://beta.nfsu.ac.in/data/pdfs/Contarctual_Recruitment/20261120141454.pdf",
-      "evidenceUrl": "https://nfsu.ac.in/Contractual_Recruitment",
-      "confidenceScore": 100,
-      "verifiedAt": "2026-11-30T10:40:54.400Z",
-      "confirmedFacts": [
-        "ORIGINAL_APEX_PORTAL",
-        "OFFICIAL_CIRCULAR_CONFIRMED",
-        "OFFICIAL_GOV_DOMAIN"
-      ]
-    },
-    "provenance": {
-      "providerId": "prov-apex-scraper",
-      "providerName": "Official Apex Web Scraper (NFSU Career Portal)",
-      "scrapedFrom": "https://nfsu.ac.in/Contractual_Recruitment",
-      "discoveredAt": "2026-11-30T10:40:54.401Z"
-    },
-    "isLiveDiscovered": true,
-    "isTestData": false,
-    "employmentType": "Contractual"
-  },
-  {
-    "id": "nfsu-bmZzdS5hYy5pbjpXYW",
-    "title": "Walk-in Interview - Applications are invted for the post(s) of Teaching and Technical Positions (Purely Contractual) at NFSU, Delhi Campus (Last Date: 02/12/2026)",
-    "organisation": "National Forensic Sciences University (NFSU)",
-    "domain": "nfsu.ac.in",
-    "sourceCategory": "OFFICIAL_EMPLOYER",
-    "sector": "Autonomous Govt Institution",
-    "advertisementNumber": "",
-    "location": {
-      "city": "NFSU Delhi Campus",
-      "state": ""
-    },
-    "sourceUrl": "https://forms.gle/53LozQnQhxrsU1Un9",
-    "evidenceUrl": "https://nfsu.ac.in/Contractual_Recruitment",
-    "officialNoticePdfUrl": "",
-    "extractedSnippet": "Walk-in Interview - Applications are invted for the post(s) of Teaching and Technical Positions (Purely Contractual) at NFSU, Delhi Campus (Last Date: 02/12/2026) Application Link: https://forms.gle/53LozQnQhxrsU1Un9 Last Updated: 19/11/2026 Detailed advertisement for the post(s)",
-    "dates": {
-      "publishedAt": "2026-11-19",
-      "closingDate": "2026-12-02"
-    },
-    "qualifications": [
-      "Relevant Technical / Graduate Degree as per Official Notification"
-    ],
-    "verification": {
-      "status": "OFFICIALLY_VERIFIED",
-      "sourceDomain": "nfsu.ac.in",
-      "officialNoticePdfUrl": "",
-      "applicationUrl": "https://forms.gle/53LozQnQhxrsU1Un9",
-      "evidenceUrl": "https://nfsu.ac.in/Contractual_Recruitment",
-      "confidenceScore": 100,
-      "verifiedAt": "2026-11-30T10:40:54.402Z",
-      "confirmedFacts": [
-        "ORIGINAL_APEX_PORTAL",
-        "OFFICIAL_CIRCULAR_CONFIRMED",
-        "OFFICIAL_GOV_DOMAIN"
-      ]
-    },
-    "provenance": {
-      "providerId": "prov-apex-scraper",
-      "providerName": "Official Apex Web Scraper (NFSU Career Portal)",
-      "scrapedFrom": "https://nfsu.ac.in/Contractual_Recruitment",
-      "discoveredAt": "2026-11-30T10:40:54.402Z"
-    },
-    "isLiveDiscovered": true,
-    "isTestData": false,
-    "employmentType": "Contractual"
   },
   {
     "id": "nfsu-bmZzdS5hYy5pbjpSb2",
@@ -432,7 +205,7 @@
       "applicationUrl": "https://nfsurec.samarth.edu.in/",
       "evidenceUrl": "https://nfsu.ac.in/Regular_Recruitment",
       "confidenceScore": 100,
-      "verifiedAt": "2026-11-30T10:40:54.829Z",
+      "verifiedAt": "2026-12-05T08:42:20.511Z",
       "confirmedFacts": [
         "ORIGINAL_APEX_PORTAL",
         "OFFICIAL_CIRCULAR_CONFIRMED",
@@ -443,50 +216,7 @@
       "providerId": "prov-apex-scraper",
       "providerName": "Official Apex Web Scraper (NFSU Career Portal)",
       "scrapedFrom": "https://nfsu.ac.in/Regular_Recruitment",
-      "discoveredAt": "2026-11-30T10:40:54.829Z"
-    },
-    "isLiveDiscovered": true,
-    "isTestData": false,
-    "employmentType": "Permanent / Regular"
-  },
-  {
-    "id": "bel-YmVsLWluZGlhLmluOl",
-    "title": "Selection of Graduate Apprentices in BEL Ghaziabad",
-    "organisation": "Bharat Electronics Limited (BEL)",
-    "domain": "bel-india.in",
-    "sourceCategory": "OFFICIAL_EMPLOYER",
-    "sector": "Public Sector Undertaking (PSU)",
-    "advertisementNumber": "",
-    "sourceUrl": "https://bel-india.in/wp-content/uploads/2026/11/Graduate-Adv.pdf",
-    "evidenceUrl": "https://bel-india.in/job-notifications/",
-    "officialNoticePdfUrl": "https://bel-india.in/wp-content/uploads/2026/11/Graduate-Adv.pdf",
-    "extractedSnippet": "Selection of Graduate Apprentices in BEL Ghaziabad Advertisements Click here to view detailed advertisement - [pdf, 356.89 KB] Location: BEL Ghaziabad Last Date to Apply: 30-11-2026",
-    "dates": {
-      "publishedAt": "2026-11-30",
-      "closingDate": "2026-11-30"
-    },
-    "qualifications": [
-      "B.E. / B.Tech in Computer Engineering / Information Technology / ECE"
-    ],
-    "verification": {
-      "status": "OFFICIALLY_VERIFIED",
-      "sourceDomain": "bel-india.in",
-      "officialNoticePdfUrl": "https://bel-india.in/wp-content/uploads/2026/11/Graduate-Adv.pdf",
-      "applicationUrl": "https://bel-india.in/wp-content/uploads/2026/11/Graduate-Adv.pdf",
-      "evidenceUrl": "https://bel-india.in/job-notifications/",
-      "confidenceScore": 100,
-      "verifiedAt": "2026-11-30T10:40:59.331Z",
-      "confirmedFacts": [
-        "ORIGINAL_APEX_PORTAL",
-        "OFFICIAL_CIRCULAR_CONFIRMED",
-        "OFFICIAL_GOV_DOMAIN"
-      ]
-    },
-    "provenance": {
-      "providerId": "prov-apex-scraper",
-      "providerName": "Official Apex Web Scraper (BEL Recruitment)",
-      "scrapedFrom": "https://bel-india.in/job-notifications/",
-      "discoveredAt": "2026-11-30T10:40:59.331Z"
+      "discoveredAt": "2026-12-05T08:42:20.511Z"
     },
     "isLiveDiscovered": true,
     "isTestData": false,
@@ -505,7 +235,7 @@
     "officialNoticePdfUrl": "https://bel-india.in/wp-content/uploads/2026/11/MIT-Advertisement-2026-271.pdf",
     "extractedSnippet": "Engagement of Management Industrial Trainees - Machilipatnam Unit Advertisements Detailed advertisement - [pdf, 77.36 KB] Application form - [pdf, 103.91 KB] Location: Machilipatnam Unit Last Date to Apply: 08-12-2026",
     "dates": {
-      "publishedAt": "2026-11-30",
+      "publishedAt": "2026-12-05",
       "closingDate": "2026-12-08"
     },
     "qualifications": [
@@ -518,7 +248,7 @@
       "applicationUrl": "https://bel-india.in/wp-content/uploads/2026/11/MIT-Advertisement-2026-271.pdf",
       "evidenceUrl": "https://bel-india.in/job-notifications/",
       "confidenceScore": 100,
-      "verifiedAt": "2026-11-30T10:40:59.323Z",
+      "verifiedAt": "2026-12-05T08:42:25.561Z",
       "confirmedFacts": [
         "ORIGINAL_APEX_PORTAL",
         "OFFICIAL_CIRCULAR_CONFIRMED",
@@ -529,7 +259,7 @@
       "providerId": "prov-apex-scraper",
       "providerName": "Official Apex Web Scraper (BEL Recruitment)",
       "scrapedFrom": "https://bel-india.in/job-notifications/",
-      "discoveredAt": "2026-11-30T10:40:59.323Z"
+      "discoveredAt": "2026-12-05T08:42:25.561Z"
     },
     "isLiveDiscovered": true,
     "isTestData": false,
@@ -548,7 +278,7 @@
     "officialNoticePdfUrl": "https://www.cdac.in/index.aspx?id=pdf_hrd&dynamicId=CORRIGENDUM-ADVT-CORP-JIT-03-2026.pdf",
     "extractedSnippet": "C-DAC Invites Online Applications For Various Technical And Non-Technical Contractual Positions At All Levels For Centres / Locations Across India. CORRIGENDUM - ADVERTISEMENT REF. NO. CORP/JIT/03/2026",
     "dates": {
-      "publishedAt": "2026-11-30",
+      "publishedAt": "2026-12-05",
       "closingDate": ""
     },
     "qualifications": [
@@ -561,7 +291,7 @@
       "applicationUrl": "https://careers.cdac.in",
       "evidenceUrl": "https://www.cdac.in/index.aspx?id=current_jobs",
       "confidenceScore": 100,
-      "verifiedAt": "2026-11-30T10:41:00.406Z",
+      "verifiedAt": "2026-12-05T08:42:29.162Z",
       "confirmedFacts": [
         "ORIGINAL_APEX_PORTAL",
         "OFFICIAL_CIRCULAR_CONFIRMED",
@@ -572,7 +302,7 @@
       "providerId": "prov-apex-scraper",
       "providerName": "Official Apex Web Scraper (C-DAC Portal)",
       "scrapedFrom": "https://www.cdac.in/index.aspx?id=current_jobs",
-      "discoveredAt": "2026-11-30T10:41:00.406Z"
+      "discoveredAt": "2026-12-05T08:42:29.162Z"
     },
     "isLiveDiscovered": true,
     "isTestData": false,
@@ -591,7 +321,7 @@
     "officialNoticePdfUrl": "",
     "extractedSnippet": "Applications are invited (online only) for Adjunct Scientist (ADS) scheme from motivated and experienced researchers for doing research in C-DAC",
     "dates": {
-      "publishedAt": "2026-11-30",
+      "publishedAt": "2026-12-05",
       "closingDate": "",
       "isRolling": true
     },
@@ -605,7 +335,7 @@
       "applicationUrl": "https://www.cdac.in/index.aspx?id=job_corp_ADS_2020",
       "evidenceUrl": "https://www.cdac.in/index.aspx?id=current_jobs",
       "confidenceScore": 100,
-      "verifiedAt": "2026-11-30T10:41:01.112Z",
+      "verifiedAt": "2026-12-05T08:42:29.584Z",
       "confirmedFacts": [
         "ORIGINAL_APEX_PORTAL",
         "OFFICIAL_CIRCULAR_CONFIRMED",
@@ -616,7 +346,7 @@
       "providerId": "prov-apex-scraper",
       "providerName": "Official Apex Web Scraper (C-DAC Portal)",
       "scrapedFrom": "https://www.cdac.in/index.aspx?id=current_jobs",
-      "discoveredAt": "2026-11-30T10:41:01.112Z"
+      "discoveredAt": "2026-12-05T08:42:29.584Z"
     },
     "isLiveDiscovered": true,
     "isTestData": false,
@@ -636,7 +366,7 @@
     "officialNoticePdfUrl": "",
     "extractedSnippet": "1 Category: Recruitment Rules",
     "dates": {
-      "publishedAt": "2026-11-30",
+      "publishedAt": "2026-12-05",
       "closingDate": ""
     },
     "qualifications": [
@@ -649,7 +379,7 @@
       "applicationUrl": "https://cbi.gov.in/vacancy-list/NA==",
       "evidenceUrl": "https://cbi.gov.in/vacancies",
       "confidenceScore": 100,
-      "verifiedAt": "2026-11-30T10:40:54.596Z",
+      "verifiedAt": "2026-12-05T08:42:19.883Z",
       "confirmedFacts": [
         "ORIGINAL_APEX_PORTAL",
         "OFFICIAL_CIRCULAR_CONFIRMED",
@@ -660,7 +390,7 @@
       "providerId": "prov-apex-scraper",
       "providerName": "Apex Web Scraper (Central Bureau of Investigation (CBI))",
       "scrapedFrom": "https://cbi.gov.in/vacancies",
-      "discoveredAt": "2026-11-30T10:40:54.596Z"
+      "discoveredAt": "2026-12-05T08:42:19.883Z"
     },
     "isLiveDiscovered": true,
     "isTestData": false
@@ -679,7 +409,7 @@
     "officialNoticePdfUrl": "",
     "extractedSnippet": "2 Category: Advertisements for post in CBI",
     "dates": {
-      "publishedAt": "2026-11-30",
+      "publishedAt": "2026-12-05",
       "closingDate": ""
     },
     "qualifications": [
@@ -692,7 +422,7 @@
       "applicationUrl": "https://cbi.gov.in/vacancy-list/MQ==",
       "evidenceUrl": "https://cbi.gov.in/vacancies",
       "confidenceScore": 100,
-      "verifiedAt": "2026-11-30T10:40:54.596Z",
+      "verifiedAt": "2026-12-05T08:42:19.883Z",
       "confirmedFacts": [
         "ORIGINAL_APEX_PORTAL",
         "OFFICIAL_CIRCULAR_CONFIRMED",
@@ -703,7 +433,7 @@
       "providerId": "prov-apex-scraper",
       "providerName": "Apex Web Scraper (Central Bureau of Investigation (CBI))",
       "scrapedFrom": "https://cbi.gov.in/vacancies",
-      "discoveredAt": "2026-11-30T10:40:54.596Z"
+      "discoveredAt": "2026-12-05T08:42:19.883Z"
     },
     "isLiveDiscovered": true,
     "isTestData": false
@@ -722,7 +452,7 @@
     "officialNoticePdfUrl": "",
     "extractedSnippet": "Official notice from Staff Selection Commission (SSC): Tentative Vacancy",
     "dates": {
-      "publishedAt": "2026-11-30",
+      "publishedAt": "2026-12-05",
       "closingDate": ""
     },
     "qualifications": [
@@ -735,7 +465,7 @@
       "applicationUrl": "https://ssc.gov.in/for-candidates/tentative-vacancy",
       "evidenceUrl": "https://ssc.gov.in/portal/notices",
       "confidenceScore": 100,
-      "verifiedAt": "2026-11-30T10:40:58.399Z",
+      "verifiedAt": "2026-12-05T08:42:23.121Z",
       "confirmedFacts": [
         "ORIGINAL_APEX_PORTAL",
         "OFFICIAL_CIRCULAR_CONFIRMED",
@@ -746,7 +476,183 @@
       "providerId": "prov-apex-scraper",
       "providerName": "Apex Web Scraper (Staff Selection Commission (SSC))",
       "scrapedFrom": "https://ssc.gov.in/portal/notices",
-      "discoveredAt": "2026-11-30T10:40:58.399Z"
+      "discoveredAt": "2026-12-05T08:42:23.121Z"
+    },
+    "isLiveDiscovered": true,
+    "isTestData": false
+  },
+  {
+    "id": "vac-scraped-Y3Npci5yZXMuaW46QW",
+    "title": "Advertisement for the post of Security Assistant at CSIR-CMERI [Last Date: 12/01/2027]",
+    "organisation": "Council of Scientific and Industrial Research (CSIR)",
+    "domain": "csir.res.in",
+    "sourceCategory": "OFFICIAL_EMPLOYER",
+    "sector": "Autonomous Govt Institution",
+    "employmentType": "Permanent / Regular",
+    "advertisementNumber": "",
+    "sourceUrl": "https://www.csir.res.in/sites/default/files/2026-12/advt_security_assistant_csir_cmeri_eng.pdf",
+    "evidenceUrl": "https://www.csir.res.in/en/career-opportunities/recruitment",
+    "officialNoticePdfUrl": "https://www.csir.res.in/sites/default/files/2026-12/advt_security_assistant_csir_cmeri_eng.pdf",
+    "extractedSnippet": "2 Advertisement for the post of Security Assistant at CSIR-CMERI [Last Date: 12/01/2027] 02/2026 12-01-2027 Details advt_security_assistant_csir_cmeri_eng.pdf (2.1 MB)",
+    "dates": {
+      "publishedAt": "2026-12-05",
+      "closingDate": "2027-01-12"
+    },
+    "qualifications": [
+      "Relevant Technical / Graduate Degree as per Official Notification"
+    ],
+    "verification": {
+      "status": "OFFICIALLY_VERIFIED",
+      "sourceDomain": "csir.res.in",
+      "officialNoticePdfUrl": "https://www.csir.res.in/sites/default/files/2026-12/advt_security_assistant_csir_cmeri_eng.pdf",
+      "applicationUrl": "https://www.csir.res.in/sites/default/files/2026-12/advt_security_assistant_csir_cmeri_eng.pdf",
+      "evidenceUrl": "https://www.csir.res.in/en/career-opportunities/recruitment",
+      "confidenceScore": 100,
+      "verifiedAt": "2026-12-05T08:42:19.843Z",
+      "confirmedFacts": [
+        "ORIGINAL_APEX_PORTAL",
+        "OFFICIAL_CIRCULAR_CONFIRMED",
+        "OFFICIAL_GOV_DOMAIN"
+      ]
+    },
+    "provenance": {
+      "providerId": "prov-apex-scraper",
+      "providerName": "Apex Web Scraper (Council of Scientific and Industrial Research (CSIR))",
+      "scrapedFrom": "https://www.csir.res.in/en/career-opportunities/recruitment",
+      "discoveredAt": "2026-12-05T08:42:19.843Z"
+    },
+    "isLiveDiscovered": true,
+    "isTestData": false
+  },
+  {
+    "id": "bel-YmVsLWluZGlhLmluOl",
+    "title": "Recruitment for temporary posts of Senior Field Operation Engineer, Field Operation Engineer and Project Engineer-I for HLS and SCB SBU for its NexGen UP 112 Project in Uttar Pradesh.",
+    "organisation": "Bharat Electronics Limited (BEL)",
+    "domain": "bel-india.in",
+    "sourceCategory": "OFFICIAL_EMPLOYER",
+    "sector": "Public Sector Undertaking (PSU)",
+    "employmentType": "Contractual",
+    "advertisementNumber": "",
+    "sourceUrl": "https://jobapply.in/BEL2026BNGHLSSCB",
+    "evidenceUrl": "https://bel-india.in/job-notifications/",
+    "officialNoticePdfUrl": "https://bel-india.in/wp-content/uploads/2026/11/WEB_Advt_UP112_23Posts.pdf",
+    "extractedSnippet": "Recruitment for temporary posts of Senior Field Operation Engineer, Field Operation Engineer and Project Engineer-I for HLS and SCB SBU for its NexGen UP 112 Project in Uttar Pradesh. Advertisements Click here to view detailed advertisement. - [pdf, 550.82 KB] Click below link fo",
+    "dates": {
+      "publishedAt": "2026-12-05",
+      "closingDate": "2026-12-09"
+    },
+    "qualifications": [
+      "B.E. / B.Tech in Computer Engineering / Information Technology / ECE"
+    ],
+    "verification": {
+      "status": "OFFICIALLY_VERIFIED",
+      "sourceDomain": "bel-india.in",
+      "officialNoticePdfUrl": "https://bel-india.in/wp-content/uploads/2026/11/WEB_Advt_UP112_23Posts.pdf",
+      "applicationUrl": "https://jobapply.in/BEL2026BNGHLSSCB",
+      "evidenceUrl": "https://bel-india.in/job-notifications/",
+      "confidenceScore": 100,
+      "verifiedAt": "2026-12-05T08:42:25.562Z",
+      "confirmedFacts": [
+        "ORIGINAL_APEX_PORTAL",
+        "OFFICIAL_CIRCULAR_CONFIRMED",
+        "OFFICIAL_GOV_DOMAIN"
+      ]
+    },
+    "provenance": {
+      "providerId": "prov-apex-scraper",
+      "providerName": "Official Apex Web Scraper (BEL Recruitment)",
+      "scrapedFrom": "https://bel-india.in/job-notifications/",
+      "discoveredAt": "2026-12-05T08:42:25.562Z"
+    },
+    "isLiveDiscovered": true,
+    "isTestData": false
+  },
+  {
+    "id": "vac-scraped-cmJpLm9yZy5pbjpSZW",
+    "title": "Recruitment for the Post of Officers in Grade ‘A’ (Direct Recruit-DR) (On Probation-OP) (General) in Combined Seniority Group (CSG) Cadre - Panel Year (PY) - 2026 in Reserve Bank of India (RBI)",
+    "organisation": "Reserve Bank of India (RBI)",
+    "domain": "rbi.org.in",
+    "sourceCategory": "RECRUITMENT_BOARD",
+    "sector": "Central Recruitment Board",
+    "employmentType": "Permanent / Regular",
+    "advertisementNumber": "",
+    "sourceUrl": "https://opportunities.rbi.org.in/scripts/bs_viewcontent.aspx?Id=5241",
+    "evidenceUrl": "https://opportunities.rbi.org.in/scripts/vacancies.aspx",
+    "officialNoticePdfUrl": "",
+    "extractedSnippet": "Recruitment for the Post of Officers in Grade ‘A’ (Direct Recruit-DR) (On Probation-OP) (General) in Combined Seniority Group (CSG) Cadre - Panel Year (PY) - 2026 in Reserve Bank of India (RBI)",
+    "dates": {
+      "publishedAt": "2026-12-04",
+      "closingDate": ""
+    },
+    "qualifications": [
+      "Relevant Technical / Graduate Degree as per Official Notification"
+    ],
+    "verification": {
+      "status": "OFFICIALLY_VERIFIED",
+      "sourceDomain": "rbi.org.in",
+      "officialNoticePdfUrl": "",
+      "applicationUrl": "https://opportunities.rbi.org.in/scripts/bs_viewcontent.aspx?Id=5241",
+      "evidenceUrl": "https://opportunities.rbi.org.in/scripts/vacancies.aspx",
+      "confidenceScore": 100,
+      "verifiedAt": "2026-12-05T08:42:19.927Z",
+      "confirmedFacts": [
+        "ORIGINAL_APEX_PORTAL",
+        "OFFICIAL_CIRCULAR_CONFIRMED",
+        "OFFICIAL_GOV_DOMAIN"
+      ]
+    },
+    "provenance": {
+      "providerId": "prov-apex-scraper",
+      "providerName": "Official Apex Web Scraper (RBI)",
+      "scrapedFrom": "https://opportunities.rbi.org.in/scripts/vacancies.aspx",
+      "discoveredAt": "2026-12-05T08:42:19.927Z"
+    },
+    "isLiveDiscovered": true,
+    "isTestData": false
+  },
+  {
+    "id": "nfsu-bmZzdS5hYy5pbjpXYW",
+    "title": "Walk-in Interview for the Post of \"Field Investigator\" under the NHRC research project \"Behind Bars, Beyond Care & Breaking Bond: Lives of children of imprisoned parents\" conducted by NFSU, Delhi Campus (Interview Date: 10/12/2026 11:00 AM IST)",
+    "organisation": "National Forensic Sciences University (NFSU)",
+    "domain": "nfsu.ac.in",
+    "sourceCategory": "OFFICIAL_EMPLOYER",
+    "sector": "Autonomous Govt Institution",
+    "employmentType": "Contractual",
+    "advertisementNumber": "",
+    "location": {
+      "city": "NFSU Delhi Campus",
+      "state": ""
+    },
+    "sourceUrl": "https://beta.nfsu.ac.in/data/pdfs/Contarctual_Recruitment/Advertisement dt 02.12.2026.pdf",
+    "evidenceUrl": "https://nfsu.ac.in/Contractual_Recruitment",
+    "officialNoticePdfUrl": "https://beta.nfsu.ac.in/data/pdfs/Contarctual_Recruitment/Advertisement dt 02.12.2026.pdf",
+    "extractedSnippet": "Walk-in Interview for the Post of \"Field Investigator\" under the NHRC research project \"Behind Bars, Beyond Care & Breaking Bond: Lives of children of imprisoned parents\" conducted by NFSU, Delhi Campus (Interview Date: 10/12/2026 11:00 AM IST) Walk-in Interview for the Post of \"",
+    "dates": {
+      "publishedAt": "2026-12-02",
+      "closingDate": "2026-12-10"
+    },
+    "qualifications": [
+      "B.E. / B.Tech in Computer Engineering / Information Technology / ECE"
+    ],
+    "verification": {
+      "status": "OFFICIALLY_VERIFIED",
+      "sourceDomain": "nfsu.ac.in",
+      "officialNoticePdfUrl": "https://beta.nfsu.ac.in/data/pdfs/Contarctual_Recruitment/Advertisement dt 02.12.2026.pdf",
+      "applicationUrl": "https://beta.nfsu.ac.in/data/pdfs/Contarctual_Recruitment/Advertisement dt 02.12.2026.pdf",
+      "evidenceUrl": "https://nfsu.ac.in/Contractual_Recruitment",
+      "confidenceScore": 100,
+      "verifiedAt": "2026-12-05T08:42:20.124Z",
+      "confirmedFacts": [
+        "ORIGINAL_APEX_PORTAL",
+        "OFFICIAL_CIRCULAR_CONFIRMED",
+        "OFFICIAL_GOV_DOMAIN"
+      ]
+    },
+    "provenance": {
+      "providerId": "prov-apex-scraper",
+      "providerName": "Official Apex Web Scraper (NFSU Career Portal)",
+      "scrapedFrom": "https://nfsu.ac.in/Contractual_Recruitment",
+      "discoveredAt": "2026-12-05T08:42:20.124Z"
     },
     "isLiveDiscovered": true,
     "isTestData": false
@@ -762,9 +668,9 @@
     "sourceUrl": "https://www.csir.res.in/sites/default/files/2026-11/combined_advt.pdf",
     "evidenceUrl": "https://www.csir.res.in/en/career-opportunities/recruitment",
     "officialNoticePdfUrl": "https://www.csir.res.in/sites/default/files/2026-11/combined_advt.pdf",
-    "extractedSnippet": "2 Recruitment for the posts of Security Officer, Security Assistant/Watch & Ward Assistant, Junior Hindi Translator, Driver and MTS [Last Date: 21st December 2026] R&A/02/2026 21-12-2026 Details combined_advt.pdf (832.39 KB)",
+    "extractedSnippet": "4 Recruitment for the posts of Security Officer, Security Assistant/Watch & Ward Assistant, Junior Hindi Translator, Driver and MTS [Last Date: 21st December 2026] R&A/02/2026 21-12-2026 Details combined_advt.pdf (832.39 KB)",
     "dates": {
-      "publishedAt": "2026-11-30",
+      "publishedAt": "2026-12-05",
       "closingDate": "2026-12-21"
     },
     "qualifications": [
@@ -777,7 +683,7 @@
       "applicationUrl": "https://www.csir.res.in/sites/default/files/2026-11/combined_advt.pdf",
       "evidenceUrl": "https://www.csir.res.in/en/career-opportunities/recruitment",
       "confidenceScore": 100,
-      "verifiedAt": "2026-11-30T10:40:54.254Z",
+      "verifiedAt": "2026-12-05T08:42:19.844Z",
       "confirmedFacts": [
         "ORIGINAL_APEX_PORTAL",
         "OFFICIAL_CIRCULAR_CONFIRMED",
@@ -788,7 +694,7 @@
       "providerId": "prov-apex-scraper",
       "providerName": "Apex Web Scraper (Council of Scientific and Industrial Research (CSIR))",
       "scrapedFrom": "https://www.csir.res.in/en/career-opportunities/recruitment",
-      "discoveredAt": "2026-11-30T10:40:54.254Z"
+      "discoveredAt": "2026-12-05T08:42:19.844Z"
     },
     "isLiveDiscovered": true,
     "isTestData": false,
@@ -830,7 +736,7 @@
       "applicationUrl": "https://opportunities.rbi.org.in/scripts/bs_viewcontent.aspx?Id=5199",
       "evidenceUrl": "https://opportunities.rbi.org.in/scripts/vacancies.aspx",
       "confidenceScore": 100,
-      "verifiedAt": "2026-11-30T10:40:54.263Z",
+      "verifiedAt": "2026-12-05T08:42:19.928Z",
       "confirmedFacts": [
         "ORIGINAL_APEX_PORTAL",
         "OFFICIAL_CIRCULAR_CONFIRMED",
@@ -841,7 +747,7 @@
       "providerId": "prov-apex-scraper",
       "providerName": "Official Apex Web Scraper (RBI)",
       "scrapedFrom": "https://opportunities.rbi.org.in/scripts/vacancies.aspx",
-      "discoveredAt": "2026-11-30T10:40:54.263Z"
+      "discoveredAt": "2026-12-05T08:42:19.928Z"
     },
     "isLiveDiscovered": true,
     "isTestData": false,

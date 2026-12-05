@@ -285,6 +285,66 @@ export class StorageService {
     return profile;
   }
 
+  /**
+   * Propagates Email & Telegram recipient configuration across EVERY registered role profile
+   * at once, persists locally + /api/profiles/sync, and returns the updated profile list.
+   */
+  applyAlertChannelsToAllProfiles({
+    emailAddress = '',
+    telegramChatId = '',
+    emailAlertsEnabled,
+    telegramAlertsEnabled
+  } = {}) {
+    const profiles = this.getProfiles();
+    const cleanEmailList = Array.from(new Set(
+      String(emailAddress || '').split(/[,;]+/).map(e => e.trim()).filter(e => e && e.includes('@'))
+    ));
+    const normalizedEmail = cleanEmailList.length > 0 ? cleanEmailList.join(', ') : String(emailAddress || '').trim();
+    const cleanTgList = Array.from(new Set(
+      String(telegramChatId || '').split(/[\s,;]+/).map(s => s.trim()).filter(Boolean)
+    ));
+    const normalizedTg = cleanTgList.join(', ');
+    const nowIso = new Date().toISOString();
+
+    const updatedProfiles = profiles.map(p => {
+      const nextSched = { ...(p.scheduleSettings || {}) };
+      if (normalizedEmail) {
+        nextSched.emailAddress = normalizedEmail;
+        nextSched.notificationEmails = cleanEmailList.length > 0 ? cleanEmailList : [normalizedEmail];
+      }
+      if (emailAlertsEnabled !== undefined) {
+        nextSched.emailAlertsEnabled = Boolean(emailAlertsEnabled);
+      }
+      if (telegramChatId !== undefined) {
+        nextSched.telegramChatId = normalizedTg;
+        if (telegramAlertsEnabled !== undefined) {
+          nextSched.telegramAlertsEnabled = Boolean(telegramAlertsEnabled);
+        } else {
+          nextSched.telegramAlertsEnabled = Boolean(normalizedTg);
+        }
+      }
+      return {
+        ...p,
+        emailRecipient: normalizedEmail || p.emailRecipient,
+        scheduleSettings: nextSched,
+        updatedAt: nowIso
+      };
+    });
+
+    this.storage.setItem(STORAGE_KEYS.PROFILES, JSON.stringify(updatedProfiles));
+    eventBus.publish(EVENTS.PROFILES_UPDATED, updatedProfiles);
+    try {
+      if (typeof fetch === 'function') {
+        fetch('/api/profiles/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ profiles: updatedProfiles })
+        }).catch(() => {});
+      }
+    } catch (_) {}
+    return updatedProfiles;
+  }
+
   deleteProfile(profileId) {
     let profiles = this.getProfiles();
     profiles = profiles.filter(p => p.id !== profileId);
